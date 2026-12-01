@@ -179,8 +179,8 @@ importers:
         specifier: 7.0.0
         version: 7.0.0
       text-fragments-polyfill:
-        specifier: ^6.7.0
-        version: 6.7.0
+        specifier: ^6.8.0
+        version: 6.8.0
     devDependencies:
       '@biomejs/biome':
         specifier: ^2.6.4
@@ -1673,8 +1673,8 @@ packages:
   tesseract.js@7.0.0:
     resolution: {integrity: sha512-exPBkd+z+wM1BuMkx/Bjv43OeLBxhL5kKWsz/9JY+DXcXdiBjiAch0V49QR3oAJqCaL5qURE0vx9Eo+G5YE7mA==}
 
-  text-fragments-polyfill@6.7.0:
-    resolution: {integrity: sha512-pwzxGO4p9y2FY5kPiS7sk/VsB10LKP0xprcBag1YOIMzaYw284AjE+/F0vEJEuoDjAwHyqwGpU01OubYsqEibQ==}
+  text-fragments-polyfill@6.8.0:
+    resolution: {integrity: sha512-1qhS8e+XHMh/WYYKw+Sm7FFAq2uYMpoUytZjiyjDnmERahIOztVBmDx9e3jzzQgfIGYIfbuKjm2HJHEdfiSuog==}
 
   thread-stream@4.2.0:
     resolution: {integrity: sha512-e2zZ96wSChazBsbENf/Pcm/4swHt2cEKQ92rhUjkL9GCKiTDJIaTBenjE/m9DXi0QBmTMDkFDdOomUy20A1tDQ==}
@@ -3148,7 +3148,7 @@ snapshots:
     transitivePeerDependencies:
       - encoding
 
-  text-fragments-polyfill@6.7.0: {}
+  text-fragments-polyfill@6.8.0: {}
 
   thread-stream@4.2.0:
     dependencies:
