@@ -28,7 +28,7 @@
     "@biomejs/biome": "^2.6.4",
     "@playwright/test": "^1.65.1",
     "@types/firefox-webext-browser": "^143.0.1",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "esbuild": "^0.28.2",
     "typescript": "^7.0.2",
     "web-ext": "^10.8.0"
