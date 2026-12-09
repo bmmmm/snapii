@@ -211,7 +211,10 @@ function takeSelection(): Range[] {
 function restoreSelection(ranges: Range[]): void {
   const sel = getSelection();
   if (!sel || ranges.length === 0) return;
-  sel.removeAllRanges();
+  // No longer empty as takeSelection left it: after a cancel the page takes
+  // input while the capture still runs, and what the reader selected (or the
+  // caret they placed) since is theirs.
+  if (sel.rangeCount > 0) return;
   for (const r of ranges) sel.addRange(r);
 }
 

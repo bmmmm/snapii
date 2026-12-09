@@ -1055,6 +1055,29 @@ test("captured after a cancel: the selection comes back at once, still no toast"
   expect(await toastText(page)).toBeNull();
 });
 
+test("a selection the reader makes after a cancel survives the cancelled save's captured and reply", async ({
+  page,
+}) => {
+  await saveHanging(page);
+  await page.evaluate(() => (window as unknown as TestWindow).__session.cancel());
+  // The shield is gone, the page takes input again: the reader selects the title instead.
+  await page.evaluate(() => {
+    const range = document.createRange();
+    range.selectNodeContents(document.getElementById("title") as HTMLElement);
+    getSelection()?.addRange(range);
+  });
+  const theirs = await selectedText(page);
+  // Guard: a selection, and not the one the save took.
+  expect(theirs.trim()).not.toBe("");
+  expect(theirs).not.toContain("Some paragraph text");
+  await captured(page, false);
+  expect(await selectedText(page)).toBe(theirs);
+  await release(page);
+  // Each evaluate is a task of its own: the reply has been handled by now.
+  await page.evaluate(() => 0);
+  expect(await selectedText(page)).toBe(theirs);
+});
+
 test("after captured a toolbar click opens a new session; the first save's toast waits out the second capture", async ({
   page,
 }) => {
