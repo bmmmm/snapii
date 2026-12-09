@@ -48,6 +48,8 @@ type TestWindow = Window & {
   __framesAtHide: number;
   /** Overlay hidden / shields present at the moment a test cancelled. */
   __cancelledAt?: { hidden: boolean; shields: number };
+  /** Shields put up after a test cancelled: for each, the page selection's range count at that moment. */
+  __lateShields?: number[];
   /** One toolbar click on a sessionToggle (the content script's `start` handling). */
   __toggle?: () => void;
   /** The `onCaptured` of the last sendSave: what the background's `captured` message calls. */
@@ -678,6 +680,50 @@ for (const when of ["right after Enter", "while waiting for the frames after the
   });
 }
 
+test("cancel while Save collects the text: no shield goes up, the reader's selection is never taken", async ({
+  page,
+}) => {
+  await load(page);
+  await selectParagraph(page);
+  await begin(page, { ok: true, filename: "x.svg" });
+  await selectViewport(page);
+  await page.evaluate(() => {
+    const w = window as unknown as TestWindow;
+    w.__lateShields = [];
+    let cancelled = false;
+    // Collection starts by removing any toast; the observer's microtask runs
+    // before save() resumes after `await collect()`. From then on every
+    // shield is one the cancelled save put up, seen in the microtask after
+    // the task that also took the selection.
+    const marker = document.createElement("snapii-toast");
+    document.documentElement.append(marker);
+    new MutationObserver((records) => {
+      if (marker.isConnected) return;
+      if (!cancelled) {
+        cancelled = true;
+        w.__session.cancel();
+        return;
+      }
+      for (const r of records) {
+        for (const n of r.addedNodes) {
+          if (n.nodeName.toLowerCase() === "snapii-shield") {
+            w.__lateShields?.push(getSelection()?.rangeCount ?? -1);
+          }
+        }
+      }
+    }).observe(document.documentElement, { childList: true });
+  });
+  await page.keyboard.press("Enter");
+  // Guard: the cancel ran.
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as TestWindow).__session.isOpen()))
+    .toBe(false);
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => (window as unknown as TestWindow).__lateShields)).toEqual([]);
+  expect(await calls(page)).toEqual([]);
+  expect(await selectedText(page)).toContain("Some paragraph text");
+});
+
 const DRAG_ORDER = "/glue/fixtures/drag-order.html?a=1&b=2";
 
 /** Drag from (x0, y0) to (x1, y1), page px. */
@@ -1007,6 +1053,29 @@ test("captured after a cancel: the selection comes back at once, still no toast"
   // Each evaluate is a task of its own: the reply has been handled by now.
   await page.evaluate(() => 0);
   expect(await toastText(page)).toBeNull();
+});
+
+test("a selection the reader makes after a cancel survives the cancelled save's captured and reply", async ({
+  page,
+}) => {
+  await saveHanging(page);
+  await page.evaluate(() => (window as unknown as TestWindow).__session.cancel());
+  // The shield is gone, the page takes input again: the reader selects the title instead.
+  await page.evaluate(() => {
+    const range = document.createRange();
+    range.selectNodeContents(document.getElementById("title") as HTMLElement);
+    getSelection()?.addRange(range);
+  });
+  const theirs = await selectedText(page);
+  // Guard: a selection, and not the one the save took.
+  expect(theirs.trim()).not.toBe("");
+  expect(theirs).not.toContain("Some paragraph text");
+  await captured(page, false);
+  expect(await selectedText(page)).toBe(theirs);
+  await release(page);
+  // Each evaluate is a task of its own: the reply has been handled by now.
+  await page.evaluate(() => 0);
+  expect(await selectedText(page)).toBe(theirs);
 });
 
 test("after captured a toolbar click opens a new session; the first save's toast waits out the second capture", async ({
