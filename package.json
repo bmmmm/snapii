@@ -14,7 +14,7 @@
     "format": "biome check --write .",
     "test": "pnpm test:unit && playwright test",
     "test:unit": "node --test 'tests/unit/**/*.test.ts'",
-    "test:glue": "node scripts/build.mjs && node --test tests/glue/",
+    "test:glue": "node scripts/build.mjs && node --test \"tests/glue/*.test.mjs\"",
     "build": "node scripts/build.mjs",
     "lint:ext": "web-ext lint --source-dir dist",
     "package": "web-ext build --source-dir dist --artifacts-dir web-ext-artifacts --overwrite-dest",
