@@ -147,5 +147,14 @@ export function cloneVisibleRange(
     if (texts[i] === "" && clone.data !== "") clone.remove();
     else clone.data = texts[i] as string;
   }
+  // cloneContents omits the common ancestor and its parents. A selection
+  // wholly inside a link or a pre would lose its target or its spacing.
+  const root = range.commonAncestorContainer;
+  for (let el = root instanceof Element ? root : root.parentElement; el; el = el.parentElement) {
+    if (!el.matches("a, b, i, strong, em, code, pre")) continue;
+    const wrapper = el.cloneNode(false);
+    wrapper.appendChild(fragment);
+    fragment.append(wrapper);
+  }
   return fragment;
 }

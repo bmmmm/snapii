@@ -278,6 +278,45 @@ test("copy text: a text node of 80 000 lines is cut down within two seconds", as
   expect(got.ms).toBeLessThan(2000);
 });
 
+test("copy text: a selection inside a link keeps its target and formatting, only for the chosen word", async ({
+  page,
+}) => {
+  await load(page);
+  for (const tag of ["b", "i", "strong", "em", "code"]) {
+    const link = `<a href="/target" class="link"><${tag} id="cap">first second</${tag}></a>`;
+    const copy = await copyColumn(page, link, "s|econd", "secon|d");
+    expect(copy.plain).toBe("second");
+    expect(copy.html).toBe(`<a href="${copy.origin}/target"><${tag}>second</${tag}></a>`);
+  }
+});
+
+test("copy text: selecting a pre or dragging inside it preserves spacing on paste", async ({ page }) => {
+  await page.goto("/fixtures/pre.html");
+  await page.addScriptTag({ path: "dist-test/harness.js" });
+  const result = await page.evaluate(async () => {
+    const h = window.__snapii;
+    const pre = document.querySelector("pre") as HTMLElement;
+    const { runs, sources } = await h.debug.collectTextRunsDetailed(document, h.debug.captureRect("pre"), {
+      wholeWords: true,
+    });
+    const target = document.body.appendChild(document.createElement("div"));
+    const paste = (node: Node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const fragment = h.cloneVisibleRange(range, sources, runs);
+      target.innerHTML = h.fragmentToCleanHtml(h.toSNodes(fragment), {
+        baseURL: document.baseURI,
+        pageURL: location.href,
+      });
+      // biome-ignore lint/performance/useDomNodeTextContent: textContent cannot detect collapsed whitespace.
+      return target.innerText;
+    };
+    return { plain: h.runsToPlainText(runs), element: paste(pre), drag: paste(pre.firstChild as Text) };
+  });
+  const expected = "  two  spaces\nline   two";
+  expect(result).toEqual({ plain: expected, element: expected, drag: expected });
+});
+
 test("copy text: blank lines in preserved text stay, one empty line each", async ({ page }) => {
   await page.goto("/fixtures/pre.html");
   await page.addScriptTag({ path: "dist-test/harness.js" });
