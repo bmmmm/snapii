@@ -92,18 +92,28 @@ test("options page: the shortcut is shown read-only with the way to the browser'
   await page.close();
 });
 
-test("options page: a folder name Chromium reserves is refused with the reason", async () => {
+test("options page: correcting a reserved folder to the stored path clears the error", async () => {
+  await g.setSettings({ saveFolder: "kept" });
   await g.open(g.extensionUrl("options.html"));
-  const field = await g.rect("#folder");
-  await g.click(field.x + 20, field.y + field.height / 2);
-  await g.page.keyboard.type("Pages/CON");
+  const field = g.page.locator("#folder");
+  await g.until(async () => (await field.inputValue()) === "kept", "the stored folder");
+  await field.fill("Pages/CON");
   await g.key("Enter");
   const error = await g.until(
     () => g.content(`const e = document.getElementById("folder-error"); return e.hidden ? null : e.textContent;`),
     "the folder error",
   );
   assert.match(error, /reserved by the browser/);
-  assert.deepEqual(await g.background(() => chrome.storage.sync.get("saveFolder")), {});
+  assert.equal(await field.getAttribute("aria-invalid"), "true");
+  assert.deepEqual(await g.background(() => chrome.storage.sync.get("saveFolder")), { saveFolder: "kept" });
+
+  await field.fill("kept/");
+  await g.key("Enter");
+  await g.until(async () => (await g.page.locator("#status").textContent()) === "Saved", "the confirmation");
+  assert.equal(await field.getAttribute("aria-invalid"), null);
+  assert.equal(await g.page.locator("#folder-error").isHidden(), true);
+  assert.equal(await field.inputValue(), "kept");
+  assert.deepEqual(await g.background(() => chrome.storage.sync.get("saveFolder")), { saveFolder: "kept" });
 });
 
 test("the folder rules are Chromium's: checkFolder accepts exactly what downloads.download takes", async () => {

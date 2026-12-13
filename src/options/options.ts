@@ -148,8 +148,9 @@ form.addEventListener("change", (event) => {
       folderProblem(msg("notSaved", describeFolderProblem(check.reason)));
       return;
     }
-    // The storage change re-renders the field: the normalised path ("a\b/ c" -> "a/b/c"), no refusal.
-    // Firefox fires it for an unchanged value too (tests/glue/options.test.mjs types the stored folder again).
+    // Chromium sends no storage change when the normalised path is already stored.
+    folderProblem(null);
+    folder.value = check.folder;
     void save("saveFolder", check.folder);
   } else if (
     el.name === "saveAs" ||
