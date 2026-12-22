@@ -19,3 +19,7 @@ overrides:
   # GHSA-wp8c-jm64-5g84: cheerio 1.2.0 and its parse5 adapters declare ^7. Remove
   # when web-ext ships addons-linter with a cheerio that declares parse5 >=8.1.1.
   "parse5@^7": 8.1.1
+  # GHSA-2xp8-p559-r942, GHSA-4x64-245j-54h4, GHSA-9j36-46c5-8qff: cheerio-select
+  # and css-select declare ^6.1.0. Remove when web-ext ships addons-linter with a
+  # cheerio whose selector engine declares css-what >=8.1.0.
+  "css-what@^6": 8.1.0
