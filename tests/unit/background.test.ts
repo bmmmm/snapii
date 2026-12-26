@@ -17,7 +17,7 @@ const bundle = (async () => {
     entryPoints: [join(ROOT, "src/background/main.ts")],
     bundle: true,
     format: "iife",
-    target: "firefox140",
+    target: "firefox157",
     write: false,
     logLevel: "silent",
   });
