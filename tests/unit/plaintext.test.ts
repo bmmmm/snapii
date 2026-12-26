@@ -15,7 +15,6 @@ const run = (text: string, line: number, block: number): TextRun => ({
   fontSize: 16,
   fontWeight: 400,
   fontStyle: "normal",
-  color: "rgb(0, 0, 0)",
   lang: null,
   dir: "ltr",
   href: null,

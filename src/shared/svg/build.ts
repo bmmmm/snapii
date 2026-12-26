@@ -119,11 +119,6 @@ export function textLayerLines(runs: TextRun[], opts: TextLayerOptions = {}): st
   return [`${open}${lines.join("")}</g>`];
 }
 
-/** The `<g id="text">` element. `visible: true` paints each run in its page colour. */
-export function renderTextLayer(runs: TextRun[], opts: { visible: boolean }): string {
-  return textLayerLines(runs, opts.visible ? { paint: (r) => `fill="${xmlAttr(r.color)}"` } : {}).join("\n");
-}
-
 function linkLine(link: LinkArea): string {
   const attrs = `x="${fmt(link.x)}" y="${fmt(link.y)}" width="${fmt(link.width)}" height="${fmt(link.height)}" ${TRANSPARENT}`;
   const rect =

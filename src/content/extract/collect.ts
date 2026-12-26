@@ -177,7 +177,6 @@ interface ParentInfo {
   fontSize: number;
   fontWeight: number;
   fontStyle: TextRun["fontStyle"];
-  color: string;
   lang: string | null;
   dir: TextRun["dir"];
   href: string | null;
@@ -429,7 +428,6 @@ export async function collectTextRunsDetailed(
       fontSize: fontSize * zoom,
       fontWeight,
       fontStyle,
-      color: cs.color,
       lang: from.lang,
       dir: cs.direction === "rtl" ? "rtl" : "ltr",
       href: from.href,
@@ -857,7 +855,6 @@ export async function collectTextRunsDetailed(
         fontSize: info.fontSize,
         fontWeight: info.fontWeight,
         fontStyle: info.fontStyle,
-        color: info.color,
         lang: info.lang,
         dir: info.dir,
         href: info.href,

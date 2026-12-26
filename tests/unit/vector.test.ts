@@ -32,7 +32,6 @@ function makeRun(over: Partial<TextRun>): TextRun {
     fontSize: 16,
     fontWeight: 400,
     fontStyle: "normal",
-    color: "rgb(0, 0, 0)",
     lang: null,
     dir: "ltr",
     href: null,
@@ -42,7 +41,6 @@ function makeRun(over: Partial<TextRun>): TextRun {
   };
 }
 
-const HOSTILE_COLOR = '"><script>alert(1)</script>';
 const RUN_TITLE = makeRun({
   text: "Menu & more",
   x: 12,
@@ -52,7 +50,6 @@ const RUN_TITLE = makeRun({
   fontFamily: '"Pacifico", "Brand \\"X\\""',
   fontSize: 20,
   fontWeight: 700,
-  color: HOSTILE_COLOR,
   lang: "en",
   line: 0,
 });
@@ -240,7 +237,7 @@ test("vector: a run without paint (in a patch or under a box) is invisible but h
   for (const el of runEls(root)) assert.notEqual(el.attrs.get("fill"), "none");
 });
 
-test("vector: visible runs are painted from numbers, never from the page's colour string", () => {
+test("vector: visible runs are painted from the scene's numbers", () => {
   const svg = render();
   const root = parseXml(svg);
   assert.equal(attr(runEl(root, "Menu & more"), "fill"), "rgb(20,20,20)");
@@ -248,8 +245,6 @@ test("vector: visible runs are painted from numbers, never from the page's colou
   const faded = runEl(root, "faded");
   assert.equal(attr(faded, "fill"), "rgb(0,0,238)");
   assert.equal(attr(faded, "fill-opacity"), "0.6");
-  assert.ok(!svg.includes("<script"), "the run's raw color never reaches the file");
-  assert.ok(!svg.includes("alert(1)"));
 });
 
 test("vector: textLength pins each run on <text>, never on <tspan>, by spacing; a generic family is appended when missing", () => {

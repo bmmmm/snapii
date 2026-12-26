@@ -21,7 +21,6 @@ const model = (): CaptureModel => ({
       fontSize: 16,
       fontWeight: 400,
       fontStyle: "normal",
-      color: "rgb(0, 0, 0)",
       lang: null,
       dir: "ltr",
       href: "https://example.com/",

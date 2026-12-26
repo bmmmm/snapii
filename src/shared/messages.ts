@@ -63,7 +63,6 @@ const isTextRun = (x: unknown): boolean =>
   nonNeg(x, "fontSize") &&
   isStr(x.fontFamily) &&
   isFontStyle(x.fontStyle) &&
-  isStr(x.color) &&
   isStrOrNull(x.lang) &&
   isDir(x.dir) &&
   isHref(x.href) &&

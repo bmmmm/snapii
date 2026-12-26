@@ -135,7 +135,6 @@ async function begin(
               fontSize: 20,
               fontWeight: 400,
               fontStyle: "normal",
-              color: "#000",
               lang: null,
               dir: "ltr",
               href: null,

@@ -269,7 +269,6 @@ export function lineToRuns(words: readonly OcrWord[], line: number, block: numbe
       fontSize,
       fontWeight: 400,
       fontStyle: "normal",
-      color: "#000",
       lang: null,
       dir: "ltr",
       href: null,

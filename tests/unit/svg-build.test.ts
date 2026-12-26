@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { rasterTextRenderer, renderTextLayer } from "../../src/shared/svg/build.ts";
+import { rasterTextRenderer, textLayerLines } from "../../src/shared/svg/build.ts";
 import { fmt } from "../../src/shared/svg/xml.ts";
 import type { LinkArea, RasterTile, RenderInput, TextRun } from "../../src/shared/types.ts";
 import { attr, byId, elements, isSeparator, named, parseXml, textOf, type XEl } from "./xml-reader.ts";
@@ -24,7 +24,6 @@ function makeRun(over: Partial<TextRun>): TextRun {
     fontSize: 16,
     fontWeight: 400,
     fontStyle: "normal",
-    color: "rgb(0, 0, 0)",
     lang: null,
     dir: "ltr",
     href: null,
@@ -41,7 +40,6 @@ const RUN_HELLO = makeRun({
   top: 10,
   width: 38.25,
   fontFamily: '"Helvetica Neue", Arial, sans-serif',
-  color: "rgb(20, 20, 20)",
   lang: "en",
   line: 0,
 });
@@ -359,9 +357,9 @@ test("svg: lines are ordered numerically and runs keep input order within a line
   assert.deepEqual(lines, [["zero"], ["two-a", "two-b"], ["ten-a", "ten-b"]]);
 });
 
-test("svg: renderTextLayer is the <g id=text> of the document", () => {
+test("svg: textLayerLines is the <g id=text> of the document", () => {
   const runs = makeInput().runs;
-  const layer = renderTextLayer(runs, { visible: false });
+  const layer = textLayerLines(runs).join("\n");
   assert.ok(layer.startsWith('<g id="text"'));
   assert.ok(layer.endsWith("</g>"));
   const indented = layer
@@ -371,27 +369,8 @@ test("svg: renderTextLayer is the <g id=text> of the document", () => {
   assert.ok(render().includes(`${indented}\n</svg>`), "same text layer, nested one level");
 });
 
-test("svg: visible text (phase-2 seam) takes its fill from the run and drops the zero opacity", () => {
-  const runs = [RUN_HELLO, makeRun({ text: "red", x: 60, color: "rgb(255, 0, 0)", line: 0 })];
-  const layer = renderTextLayer(runs, { visible: true });
-  assert.ok(!layer.includes("fill-opacity"), "no zero opacity on visible text");
-  assert.ok(!layer.includes('fill="none"'));
-  const g = parseXml(
-    `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">${layer}</svg>\n`,
-  );
-  const group = byId(g, "text");
-  assert.equal(group.attrs.has("fill"), false);
-  assert.equal(group.attrs.has("fill-opacity"), false);
-  const tspans = named(group, "text").filter((t) => !isSeparator(t));
-  assert.deepEqual(
-    tspans.map((t) => attr(t, "fill")),
-    ["rgb(20, 20, 20)", "rgb(255, 0, 0)"],
-  );
-  assert.ok(tspans.every((t) => t.attrs.has("textLength") && attr(t, "lengthAdjust") === "spacingAndGlyphs"));
-});
-
-test("svg: invisible mode of renderTextLayer sets the zero opacity on the group only", () => {
-  const layer = renderTextLayer([RUN_HELLO], { visible: false });
+test("svg: the unpainted text layer sets the zero opacity on the group only", () => {
+  const layer = textLayerLines([RUN_HELLO]).join("\n");
   assert.equal(layer.match(/fill-opacity="0"/g)?.length, 1);
   assert.equal(layer.match(/ fill="/g)?.length, 1);
 });
@@ -489,6 +468,6 @@ test("svg: OCR runs go into their own invisible <g id=ocr> after the DOM layer, 
 
 test("svg: a line of 200 000 runs renders (no argument spread over the runs)", () => {
   const runs = Array.from({ length: 200_000 }, (_, i) => makeRun({ x: i * 10, line: 0 }));
-  const svg = renderTextLayer(runs, { visible: false });
+  const svg = textLayerLines(runs).join("\n");
   assert.ok(svg.includes(`x="${fmt(199_999 * 10 + 10)}"`), "the separator sits at the line's right end");
 });

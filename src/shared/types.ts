@@ -24,7 +24,6 @@ export interface TextRun {
   fontSize: number;
   fontWeight: number;
   fontStyle: "normal" | "italic" | "oblique";
-  color: string;
   lang: string | null;
   dir: "ltr" | "rtl";
   href: string | null;
