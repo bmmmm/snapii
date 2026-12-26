@@ -6,11 +6,12 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkFolder } from "../../src/shared/folder.ts";
 import { clearClipboard, readClipboard } from "../../tools/marionette/helpers.mjs";
 import { ADDON_ID, decodeDataUrl, ROOT, startGlue } from "./env.mjs";
+import { fileIn } from "../glue-shared.mjs";
 
 const PAGE = "/glue/fixtures/page.html";
 const ARROW_LEFT = "\uE012"; // WebDriver ArrowLeft: a range input steps down by 1.
@@ -113,23 +114,12 @@ const folderState = () =>
 /** Saves the card and waits for the file inside `dir` (relative to the download folder). */
 async function saveCardInto(dir) {
   await g.open(PAGE);
-  const target = join(g.downloads, dir);
   const topLevel = g.svgFiles();
   await g.startOverlay();
   await g.move(310, 290);
   await g.click(310, 290);
   await g.key("Enter");
-  const name = await g.until(
-    () => (existsSync(target) ? readdirSync(target).find((f) => f.endsWith(".svg")) : null),
-    `a .svg in ${dir}`,
-  );
-  await g.until(
-    () => readFileSync(join(target, name), "utf8").trimEnd().endsWith("</svg>"),
-    `${name} to be complete`,
-  );
-  // Nothing went to the download folder itself.
-  assert.deepEqual(g.svgFiles(), topLevel);
-  return name;
+  return fileIn(g, dir, topLevel);
 }
 
 test("the form shows the defaults, the quality slider is only enabled for JPEG", async () => {

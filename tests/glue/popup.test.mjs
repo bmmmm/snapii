@@ -6,11 +6,12 @@
 // TextInputProcessor (tools/marionette/firefox.mjs). activeTab is read from
 // Firefox's own bookkeeping and shown by what needs it (injection, capture).
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, afterEach, before, test } from "node:test";
 import { clearClipboard, readClipboard } from "../../tools/marionette/helpers.mjs";
 import { ADDON_ID, sleep, startGlue } from "./env.mjs";
+import { fileIn } from "../glue-shared.mjs";
 
 const PAGE = "/glue/fixtures/page.html";
 
@@ -112,21 +113,7 @@ async function saveCardInto(dir) {
   await g.move(310, 290);
   await g.click(310, 290);
   await g.key("Enter");
-  await fileIn(dir, topLevel);
-}
-
-/** Waits for a finished .svg inside `dir`; nothing may have gone to the download folder itself (`topLevel` is its list from before). */
-async function fileIn(dir, topLevel) {
-  const target = join(g.downloads, dir);
-  const name = await g.until(
-    () => (existsSync(target) ? readdirSync(target).find((f) => f.endsWith(".svg")) : null),
-    `a .svg in ${dir}`,
-  );
-  await g.until(
-    () => readFileSync(join(target, name), "utf8").trimEnd().endsWith("</svg>"),
-    `${name} to be complete`,
-  );
-  assert.deepEqual(g.svgFiles(), topLevel);
+  await fileIn(g, dir, topLevel);
 }
 
 test("toolbar click on a never-clicked tab: popup with Capture region focused, the shortcut, toggles, version; activeTab granted", async () => {
@@ -279,7 +266,7 @@ test("a folder still being written when Capture region is clicked reaches that s
   await g.move(310, 290);
   await g.click(310, 290);
   await g.key("Enter");
-  await fileIn("Pages/slow", topLevel);
+  await fileIn(g, "Pages/slow", topLevel);
   await clearStored();
 });
 

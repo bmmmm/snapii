@@ -7,6 +7,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { NON_SECURE_HOST, startGlue } from "./env.mjs";
+import { glyph } from "../glue-shared.mjs";
 
 const PAGE = "/glue/fixtures/page.html";
 
@@ -41,36 +42,14 @@ for (const [name, host, secure] of [
   });
 }
 
-/** The middle of the glyph after the "|" in `at`, a text found in `selector`, and the glyph's top and bottom. */
-function glyph(selector, at) {
-  return g.content(
-    `const el = document.querySelector(arguments[0]);
-     let index = el.textContent.indexOf(arguments[1].replace("|", "")) + arguments[1].indexOf("|");
-     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-       if (index < n.data.length) {
-         const range = document.createRange();
-         range.setStart(n, index);
-         range.setEnd(n, index + 1);
-         const r = range.getBoundingClientRect();
-         return { x: r.x + r.width / 2, top: r.top, bottom: r.bottom };
-       }
-       index -= n.data.length;
-     }
-     return null;`,
-    selector,
-    at,
-  );
-}
-
 test("Copy text of a region that cuts a word at each edge: both words whole, in both flavours", async () => {
   await g.writeClipboard(reader, "before the copy");
   await g.open(PAGE);
   await g.startOverlay();
   // "First glue paragraph with a first link inside.": from the middle of
   // glue's u to the middle of link's n.
-  const from = await glyph("#para", "gl|ue");
-  const to = await glyph("#para", "li|nk");
+  const from = await glyph(g, "#para", "gl|ue");
+  const to = await glyph(g, "#para", "li|nk");
   await g.drag(from.x, from.top + 2, to.x, to.bottom - 2);
   await g.clickToolbar("copy-text");
   assert.equal(await g.until(() => g.toast(), "the toast"), "Copied text");

@@ -7,6 +7,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { NON_SECURE_HOST, startGlue } from "./env.mjs";
+import { blocksOf, layerRuns, wordsOf } from "../glue-shared.mjs";
 
 const PAGE = "/glue/fixtures/ocr.html";
 // Document CSS px of #cap, see the fixture.
@@ -23,25 +24,6 @@ before(async () => {
 after(async () => {
   await g?.close();
 });
-
-/** Texts of the runs inside <g id="..."> (one line in the file). */
-function layerRuns(text, id) {
-  const m = new RegExp(`<g id="${id}"[^>]*>(.*)</g>$`, "m").exec(text);
-  if (!m) return [];
-  return [...m[1].matchAll(/<text [^>]*font-size[^>]*>([^<]*)<\/text>/g)].map((r) =>
-    r[1].replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">"),
-  );
-}
-
-const wordsOf = (strings) =>
-  strings
-    .join(" ")
-    .split(/\s+/)
-    .map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""))
-    .filter(Boolean);
-
-/** The blocks of a copied text, each on one line: where a paragraph wraps is up to the machine's fonts. */
-const blocksOf = (plain) => plain.split("\n\n").map((block) => block.replace(/\s+/g, " "));
 
 async function saveCap() {
   await g.open(PAGE);

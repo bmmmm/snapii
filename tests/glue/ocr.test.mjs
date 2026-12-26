@@ -10,6 +10,7 @@ import { after, before, test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { clearClipboard, readClipboard } from "../../tools/marionette/helpers.mjs";
 import { ADDON_ID, startGlue } from "./env.mjs";
+import { blocksOf, layerRuns, wordsOf } from "../glue-shared.mjs";
 
 const PAGE = "/glue/fixtures/ocr.html";
 // Document CSS px of #cap and #img, see the fixture.
@@ -111,25 +112,6 @@ async function clickDuringOcr(before) {
     freeAfterEnterMs: probe.free === null ? null : Math.round(probe.free - probe.enter),
   };
 }
-
-/** Texts of the runs inside <g id="..."> (one line in the file). */
-function layerRuns(text, id) {
-  const m = new RegExp(`<g id="${id}"[^>]*>(.*)</g>$`, "m").exec(text);
-  if (!m) return [];
-  return [...m[1].matchAll(/<text [^>]*font-size[^>]*>([^<]*)<\/text>/g)].map((r) =>
-    r[1].replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">"),
-  );
-}
-
-const wordsOf = (strings) =>
-  strings
-    .join(" ")
-    .split(/\s+/)
-    .map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""))
-    .filter(Boolean);
-
-/** The blocks of a copied text, each on one line: where a paragraph wraps is up to the machine's fonts. */
-const blocksOf = (plain) => plain.split("\n\n").map((block) => block.replace(/\s+/g, " "));
 
 test("OCR on: the image words are selectable text in <g id=ocr>, the DOM caption over the photo is there once", async () => {
   await setOcr(true);
