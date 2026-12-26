@@ -17,6 +17,7 @@ import type {
   SaveResponse,
   Settings,
 } from "../../src/shared/types.ts";
+import { clickButton, drag, hostState, load, pickElement, toastText } from "./shared.ts";
 
 interface Call {
   model: CaptureModel;
@@ -44,8 +45,7 @@ type TestWindow = Window & {
   __clipStarted: number;
   __reply: Reply;
   __session: SessionHandle;
-  __frames: number;
-  __framesAtHide: number;
+  __framesSinceHide: () => number;
   /** Overlay hidden / shields present at the moment a test cancelled. */
   __cancelledAt?: { hidden: boolean; shields: number };
   /** Shields put up after a test cancelled: for each, the page selection's range count at that moment. */
@@ -68,18 +68,6 @@ const NOW = "2026-10-01T12:00:00.000Z";
  * only an open root lets this page-context run see the toolbar the way the
  * extension would (and lets the spec read the toast).
  */
-/** fixture: a file in tests/fixtures, or an absolute path under tests/. */
-async function load(page: Page, fixture = "overlay.html"): Promise<void> {
-  await page.goto(fixture.startsWith("/") ? fixture : `/fixtures/${fixture}`);
-  await page.addScriptTag({ path: "dist-test/harness.js" });
-  await page.evaluate(() => {
-    const orig = Element.prototype.attachShadow;
-    Element.prototype.attachShadow = function (init: ShadowRootInit): ShadowRoot {
-      return orig.call(this, { ...init, mode: "open" });
-    };
-  });
-}
-
 async function begin(
   page: Page,
   reply: Reply,
@@ -93,18 +81,7 @@ async function begin(
       w.__clips = [];
       w.__clipStarted = 0;
       w.__reply = reply;
-      // Frame counter, and the count at the moment the host's display turns none.
-      w.__frames = 0;
-      w.__framesAtHide = -1;
-      const tick = (): void => {
-        w.__frames++;
-        requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
-      new MutationObserver(() => {
-        const host = document.querySelector("snapii-overlay") as HTMLElement | null;
-        if (host?.style.display === "none" && w.__framesAtHide < 0) w.__framesAtHide = w.__frames;
-      }).observe(document.documentElement, { attributes: true, subtree: true, attributeFilter: ["style"] });
+      w.__framesSinceHide = w.__snapii.debug.watchHide();
       const start = w.__snapii.startSession as typeof startSession;
       w.__session = start({
         settings,
@@ -118,7 +95,7 @@ async function begin(
             model: JSON.parse(JSON.stringify(model)),
             display: host ? getComputedStyle(host).display : null,
             rangeCount: getSelection()?.rangeCount ?? -1,
-            framesSinceHide: w.__framesAtHide < 0 ? -1 : w.__frames - w.__framesAtHide,
+            framesSinceHide: w.__framesSinceHide(),
             paraHover: document.getElementById("para")?.matches(":hover") ?? false,
           });
           await w.__hold;
@@ -164,19 +141,6 @@ function calls(page: Page): Promise<Call[]> {
   return page.evaluate(() => (window as unknown as TestWindow).__calls);
 }
 
-function toastText(page: Page): Promise<string | null> {
-  return page.evaluate(
-    () => document.querySelector("snapii-toast")?.shadowRoot?.querySelector(".toast")?.textContent ?? null,
-  );
-}
-
-function hostState(page: Page): Promise<{ attached: boolean; display: string | null }> {
-  return page.evaluate(() => {
-    const host = document.querySelector("snapii-overlay");
-    return { attached: !!host?.isConnected, display: host ? getComputedStyle(host).display : null };
-  });
-}
-
 /** Selects the paragraph's text the way a reader would have before starting snapii. */
 function selectParagraph(page: Page): Promise<void> {
   return page.evaluate(() => {
@@ -194,7 +158,7 @@ async function saveViewport(
   reply: Reply,
   beforeEnter: () => Promise<void> = async () => {},
 ): Promise<{ call: Call; region: DocRect }> {
-  await load(page);
+  await load(page, "overlay.html");
   await selectParagraph(page);
   await begin(page, reply);
   const region = await selectViewport(page);
@@ -264,41 +228,10 @@ test("(d) an ok reply removes the host and shows the saved toast", async ({ page
   expect(await page.evaluate(() => (window as unknown as TestWindow).__session.isOpen())).toBe(false);
 });
 
-/** Clicks a toolbar button and waits for its toast (none: does not wait). */
-async function clickButton(
-  page: Page,
-  action: "save" | "copy-text" | "copy-link" | "copy-page-link",
-  toast?: string,
-): Promise<void> {
-  const button = await page.evaluate((action) => {
-    const b = document
-      .querySelector("snapii-overlay")
-      ?.shadowRoot?.querySelector(`[data-action="${action}"]`)
-      ?.getBoundingClientRect();
-    return b ? { x: b.x + b.width / 2, y: b.y + b.height / 2 } : null;
-  }, action);
-  if (!button) throw new Error(`no ${action} button`);
-  await page.mouse.click(button.x, button.y);
-  if (toast !== undefined) await expect.poll(() => toastText(page)).toBe(toast);
-}
-
 const clickCopy = (page: Page): Promise<void> => clickButton(page, "copy-text", "Copied text");
 
 function clips(page: Page): Promise<ClipboardData[]> {
   return page.evaluate(() => (window as unknown as TestWindow).__clips);
-}
-
-/** Element pick of #id (pointer on it, ArrowUp `up` times), as a user selects it. */
-async function pickElement(page: Page, id: string, up = 0): Promise<void> {
-  const r = await page.evaluate((id) => {
-    const b = document.getElementById(id)?.getBoundingClientRect();
-    return b ? { x: b.x + 10, y: b.y + b.height / 2 } : null;
-  }, id);
-  if (!r) throw new Error(`no #${id}`);
-  await page.mouse.move(r.x, r.y);
-  await page.mouse.down();
-  await page.mouse.up();
-  for (let i = 0; i < up; i++) await page.keyboard.press("ArrowUp");
 }
 
 test("copy text: visible text as plain + clean HTML; the overlay stays, nothing is saved", async ({
@@ -346,7 +279,7 @@ test("copy text: visible text as plain + clean HTML; the overlay stays, nothing 
 });
 
 test("W on a hovered paragraph copies its text; the overlay stays for the next key", async ({ page }) => {
-  await load(page);
+  await load(page, "overlay.html");
   await begin(page, { ok: true, filename: "x.svg" });
   const r = await page.evaluate(() => {
     const b = document.getElementById("para")?.getBoundingClientRect();
@@ -368,7 +301,7 @@ test("W on a hovered paragraph copies its text; the overlay stays for the next k
 test("E on a hovered paragraph copies its link and closes the overlay; the page never sees E's keyup", async ({
   page,
 }) => {
-  await load(page);
+  await load(page, "overlay.html");
   await begin(page, { ok: true, filename: "x.svg" });
   const r = await page.evaluate(() => {
     const b = document.getElementById("para")?.getBoundingClientRect();
@@ -396,7 +329,7 @@ test("E on a hovered paragraph copies its link and closes the overlay; the page 
 test("copy link: the text-fragment URL of the picked paragraph, as plain text and as a titled link; the overlay closes", async ({
   page,
 }) => {
-  await load(page);
+  await load(page, "overlay.html");
   await begin(page, { ok: true, filename: "x.svg" });
   await pickElement(page, "para");
   await clickButton(page, "copy-link", "Copied link");
@@ -431,7 +364,7 @@ test("copy page link: the page's address without trackers and without a text dir
 test("copy page link: an address with nothing to remove does not claim tracking was removed", async ({
   page,
 }) => {
-  await load(page);
+  await load(page, "overlay.html");
   await begin(page, { ok: true, filename: "x.svg" });
   await pickElement(page, "para");
   await clickButton(page, "copy-page-link", "Copied page link");
@@ -442,7 +375,7 @@ test("copy page link: an address with nothing to remove does not claim tracking 
 test("copy text with a word in a shadow tree inside a line of page text: the HTML keeps the page's links", async ({
   page,
 }) => {
-  await load(page);
+  await load(page, "overlay.html");
   await page.evaluate(() => {
     const p = document.getElementById("para") as HTMLElement;
     p.innerHTML = 'Posted <time-stamp></time-stamp> by <a href="/u">someone</a>.';
@@ -512,7 +445,7 @@ test("removeTrackers off: both links keep the address's parameters as written", 
 });
 
 test("save: the model carries the paragraph's text-fragment URL with status SUCCESS", async ({ page }) => {
-  await load(page);
+  await load(page, "overlay.html");
   await begin(page, { ok: true, filename: "x.svg" });
   await pickElement(page, "para");
   await page.keyboard.press("Enter");
@@ -551,7 +484,7 @@ test("copy element link without a text fragment: the page address, trackers remo
 });
 
 test("save with the text-fragment setting off: DISABLED and no URL", async ({ page }) => {
-  await load(page);
+  await load(page, "overlay.html");
   await begin(page, { ok: true, filename: "x.svg" }, { ...DEFAULT_SETTINGS, textFragment: false });
   await pickElement(page, "para");
   await page.keyboard.press("Enter");
@@ -592,7 +525,7 @@ test("save of text in a shadow tree with no block ancestor completes, status INV
 });
 
 test("cancel() (second toolbar click) removes the overlay", async ({ page }) => {
-  await load(page);
+  await load(page, "overlay.html");
   await begin(page, { ok: true, filename: "x.svg" });
   await page.evaluate(() => (window as unknown as TestWindow).__session.cancel());
   expect(await hostState(page)).toEqual({ attached: false, display: null });
@@ -600,7 +533,7 @@ test("cancel() (second toolbar click) removes the overlay", async ({ page }) => 
 });
 
 test("the element under a still pointer gets no :hover before the capture", async ({ page }) => {
-  await load(page);
+  await load(page, "overlay.html");
   await page.mouse.move(200, 250); // on #para
   // Guard: without the overlay the pointer does hover #para.
   expect(await page.evaluate(() => document.getElementById("para")?.matches(":hover"))).toBe(true);
@@ -632,7 +565,7 @@ test("a rejected sendSave restores the overlay with the unexpected-error toast",
 
 for (const when of ["right after Enter", "while waiting for the frames after the hide"]) {
   test(`cancel ${when}: nothing is sent, nothing left behind`, async ({ page }) => {
-    await load(page);
+    await load(page, "overlay.html");
     await selectParagraph(page);
     await begin(page, { ok: true, filename: "x.svg" });
     await selectViewport(page);
@@ -683,7 +616,7 @@ for (const when of ["right after Enter", "while waiting for the frames after the
 test("cancel while Save collects the text: no shield goes up, the reader's selection is never taken", async ({
   page,
 }) => {
-  await load(page);
+  await load(page, "overlay.html");
   await selectParagraph(page);
   await begin(page, { ok: true, filename: "x.svg" });
   await selectViewport(page);
@@ -725,14 +658,6 @@ test("cancel while Save collects the text: no shield goes up, the reader's selec
 });
 
 const DRAG_ORDER = "/glue/fixtures/drag-order.html?a=1&b=2";
-
-/** Drag from (x0, y0) to (x1, y1), page px. */
-async function drag(page: Page, x0: number, y0: number, x1: number, y1: number): Promise<void> {
-  await page.mouse.move(x0, y0);
-  await page.mouse.down();
-  await page.mouse.move(x1, y1, { steps: 4 });
-  await page.mouse.up();
-}
 
 // Runs come in flat-tree order (#beta, shadow text, #alpha); the fragment has
 // to start at #alpha, the first run in DOM order, and skip the shadow tree's
@@ -876,7 +801,7 @@ test("copy text of part of a line: the words at both edges whole, the link kept,
 test("copy text of a picked element whose text runs out of its box: the word at the box's edge whole, in both flavours", async ({
   page,
 }) => {
-  await load(page);
+  await load(page, "overlay.html");
   // One line that overflows #para; the box ends in the middle of the x of "text".
   await page.evaluate(() => {
     (document.getElementById("para") as HTMLElement).style.whiteSpace = "nowrap";
@@ -897,7 +822,7 @@ for (const action of ["copy-text", "copy-link", "copy-page-link"] as const) {
   test(`a failed clipboard write on ${action} shows the copy-failed toast and keeps the overlay`, async ({
     page,
   }) => {
-    await load(page);
+    await load(page, "overlay.html");
     await begin(page, { ok: true, filename: "x.svg" });
     await page.evaluate(() => {
       (window as unknown as TestWindow).__clipFail = true;
@@ -926,7 +851,7 @@ const shields = (page: Page): Promise<number> =>
 
 /** Saves the whole viewport with a background that does not answer yet; returns once sendSave runs. */
 async function saveHanging(page: Page): Promise<void> {
-  await load(page);
+  await load(page, "overlay.html");
   await selectParagraph(page);
   await begin(page, { ok: true, filename: "x.svg" });
   await hold(page);
@@ -1083,7 +1008,7 @@ test("after captured a toolbar click opens a new session; the first save's toast
 }) => {
   type Pending = { onCaptured: (m: CapturedMessage) => void; resolve: (r: SaveResponse) => void };
   type W = TestWindow & { __pending: Pending[] };
-  await load(page);
+  await load(page, "overlay.html");
   await page.evaluate(
     ({ settings }) => {
       const w = window as unknown as W;
@@ -1167,7 +1092,7 @@ for (const [what, reply] of [
   test(`a toolbar click while a cancelled save is still in flight opens no overlay until the background ${what}`, async ({
     page,
   }) => {
-    await load(page);
+    await load(page, "overlay.html");
     await hold(page);
     // sessionToggle is what content/main.ts runs per `start` message.
     await page.evaluate(
@@ -1211,7 +1136,7 @@ for (const [what, reply] of [
 }
 
 test("a sendSave that throws synchronously does not lock the toolbar button for good", async ({ page }) => {
-  await load(page);
+  await load(page, "overlay.html");
   await page.evaluate(
     ({ settings }) => {
       const w = window as unknown as TestWindow;
@@ -1243,7 +1168,7 @@ test("a sendSave that throws synchronously does not lock the toolbar button for 
 
 for (const action of ["copy-text", "copy-link"] as const) {
   test(`cancel during ${action}: the copy completes, but no toast`, async ({ page }) => {
-    await load(page);
+    await load(page, "overlay.html");
     await begin(page, { ok: true, filename: "x.svg" });
     await hold(page);
     await pickElement(page, "para");
@@ -1261,7 +1186,7 @@ for (const action of ["copy-text", "copy-link"] as const) {
 
 for (const action of ["copy-text", "copy-link"] as const) {
   test(`cancel while ${action} collects the text: the clipboard is not written`, async ({ page }) => {
-    await load(page);
+    await load(page, "overlay.html");
     await begin(page, { ok: true, filename: "x.svg" });
     // A drag: Copy link collects runs only in drag mode.
     await drag(page, 140, 210, 600, 310);
@@ -1358,7 +1283,7 @@ function saveState(page: Page): Promise<{ unavailable: boolean; title: string; h
 
 /** Scrolls so #para (document y 220 to 300) is cut by the top of the viewport, then picks it. */
 async function pickCutParagraph(page: Page, viewportOnly: boolean): Promise<void> {
-  await load(page);
+  await load(page, "overlay.html");
   await page.evaluate(() => scrollTo(0, 250));
   await begin(page, { ok: true, filename: "x.svg" }, DEFAULT_SETTINGS, viewportOnly);
   await page.mouse.click(250, 30);

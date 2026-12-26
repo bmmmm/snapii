@@ -17,18 +17,11 @@ async function collectLongLine(page: Page) {
   await page.addScriptTag({ path: "dist-test/harness.js" });
   return page.evaluate(async () => {
     const h = window.__snapii;
-    let reads = 0;
-    const orig = Range.prototype.getClientRects;
-    Range.prototype.getClientRects = function (this: Range) {
-      reads++;
-      return orig.call(this);
-    };
-    try {
-      const { runs } = await h.debug.collectTextRunsDetailed(document, h.debug.captureRect("#cap"), {});
-      return { reads, texts: runs.map((r) => r.text) };
-    } finally {
-      Range.prototype.getClientRects = orig;
-    }
+    const { reads, result } = await h.debug.countRangeReads(() =>
+      h.debug.collectTextRunsDetailed(document, h.debug.captureRect("#cap"), {}),
+    );
+    const { runs } = result;
+    return { reads, texts: runs.map((r) => r.text) };
   });
 }
 
@@ -58,22 +51,11 @@ test("a capture edge a million px into a 1 MB line finds its words without readi
   const got = await page.evaluate(async () => {
     const h = window.__snapii;
     const cap = h.debug.captureRect("#p");
-    let reads = 0;
-    const orig = Range.prototype.getClientRects;
-    Range.prototype.getClientRects = function (this: Range) {
-      reads++;
-      return orig.call(this);
-    };
-    try {
-      const { runs } = await h.debug.collectTextRunsDetailed(
-        document,
-        { ...cap, x: cap.x + 1_000_000, width: 400 },
-        {},
-      );
-      return { reads, texts: runs.map((r) => r.text), x: runs.map((r) => r.x - cap.x) };
-    } finally {
-      Range.prototype.getClientRects = orig;
-    }
+    const { reads, result } = await h.debug.countRangeReads(() =>
+      h.debug.collectTextRunsDetailed(document, { ...cap, x: cap.x + 1_000_000, width: 400 }, {}),
+    );
+    const { runs } = result;
+    return { reads, texts: runs.map((r) => r.text), x: runs.map((r) => r.x - cap.x) };
   });
   expect(got.texts.length).toBe(1);
   // Cut at both edges to whole glyphs: only letters of "word" and spaces.
@@ -102,22 +84,11 @@ test("a right-to-left 250 KB line with the edge a million px from its start is s
     const h = window.__snapii;
     const cap = h.debug.captureRect("#p");
     const edge = cap.x + cap.width - 1_000_000;
-    let reads = 0;
-    const orig = Range.prototype.getClientRects;
-    Range.prototype.getClientRects = function (this: Range) {
-      reads++;
-      return orig.call(this);
-    };
-    try {
-      const { runs } = await h.debug.collectTextRunsDetailed(
-        document,
-        { ...cap, x: edge - 400, width: 400 },
-        {},
-      );
-      return { reads, texts: runs.map((r) => r.text), right: runs.map((r) => edge - (r.x + r.width)) };
-    } finally {
-      Range.prototype.getClientRects = orig;
-    }
+    const { reads, result } = await h.debug.countRangeReads(() =>
+      h.debug.collectTextRunsDetailed(document, { ...cap, x: edge - 400, width: 400 }, {}),
+    );
+    const { runs } = result;
+    return { reads, texts: runs.map((r) => r.text), right: runs.map((r) => edge - (r.x + r.width)) };
   });
   expect(got.texts.length).toBe(1);
   expect(got.texts[0]).toMatch(/[א-ת]{2}/);
@@ -148,18 +119,11 @@ test("a 1 MB pre of 5000 lines under a 2000×200 capture gives its visible lines
   await page.addScriptTag({ path: "dist-test/harness.js" });
   const got = await page.evaluate(async () => {
     const h = window.__snapii;
-    let reads = 0;
-    const orig = Range.prototype.getClientRects;
-    Range.prototype.getClientRects = function (this: Range) {
-      reads++;
-      return orig.call(this);
-    };
-    try {
-      const { runs } = await h.debug.collectTextRunsDetailed(document, h.debug.captureRect("#cap"), {});
-      return { reads, texts: runs.map((r) => r.text) };
-    } finally {
-      Range.prototype.getClientRects = orig;
-    }
+    const { reads, result } = await h.debug.countRangeReads(() =>
+      h.debug.collectTextRunsDetailed(document, h.debug.captureRect("#cap"), {}),
+    );
+    const { runs } = result;
+    return { reads, texts: runs.map((r) => r.text) };
   });
   expect(got.texts.length).toBeGreaterThanOrEqual(10);
   got.texts.forEach((t, i) => {
@@ -250,18 +214,11 @@ test("200 000 collapsed spaces between two lines' words: the line split stays li
   await page.addScriptTag({ path: "dist-test/harness.js" });
   const got = await page.evaluate(async () => {
     const h = window.__snapii;
-    let reads = 0;
-    const orig = Range.prototype.getClientRects;
-    Range.prototype.getClientRects = function (this: Range) {
-      reads++;
-      return orig.call(this);
-    };
-    try {
-      const { runs } = await h.debug.collectTextRunsDetailed(document, h.debug.captureRect("#cap"), {});
-      return { reads, texts: runs.map((r) => r.text) };
-    } finally {
-      Range.prototype.getClientRects = orig;
-    }
+    const { reads, result } = await h.debug.countRangeReads(() =>
+      h.debug.collectTextRunsDetailed(document, h.debug.captureRect("#cap"), {}),
+    );
+    const { runs } = result;
+    return { reads, texts: runs.map((r) => r.text) };
   });
   expect(got.texts).toEqual(["foo", "bar"]);
   // One rect read per character probed, the same on any machine: about one
@@ -283,22 +240,11 @@ test("a capture edge behind 200 000 collapsed spaces: finding the first glyph in
   const got = await page.evaluate(async () => {
     const h = window.__snapii;
     const cap = h.debug.captureRect("#cap");
-    let reads = 0;
-    const orig = Range.prototype.getClientRects;
-    Range.prototype.getClientRects = function (this: Range) {
-      reads++;
-      return orig.call(this);
-    };
-    try {
-      const { runs } = await h.debug.collectTextRunsDetailed(
-        document,
-        { ...cap, x: cap.x + 12, width: cap.width - 12 },
-        {},
-      );
-      return { reads, texts: runs.map((r) => r.text) };
-    } finally {
-      Range.prototype.getClientRects = orig;
-    }
+    const { reads, result } = await h.debug.countRangeReads(() =>
+      h.debug.collectTextRunsDetailed(document, { ...cap, x: cap.x + 12, width: cap.width - 12 }, {}),
+    );
+    const { runs } = result;
+    return { reads, texts: runs.map((r) => r.text) };
   });
   expect(got.texts).toEqual(["word"]);
   // One rect read per character probed, the same on any machine: about two

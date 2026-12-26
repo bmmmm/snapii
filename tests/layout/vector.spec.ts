@@ -31,6 +31,7 @@ import { linksRelativeTo, runsRelativeTo, unionArea } from "../../src/shared/geo
 import { isToBackground } from "../../src/shared/messages.ts";
 import type { DocRect, Patch, RasterTile, Scene } from "../../src/shared/types.ts";
 import { diffRatio } from "./diff.ts";
+import { NOT_FIXTURES } from "./shared.ts";
 
 interface VectorExpect {
   tolerance?: number;
@@ -74,13 +75,6 @@ interface Expect {
 
 const DIR = new URL("../fixtures/", import.meta.url);
 const OUT = new URL("../../test-results/vector/", import.meta.url);
-const NOT_FIXTURES = new Set([
-  "smoke.html",
-  "overlay.html",
-  "overlay-csp.html",
-  "rtl-scrolled.html",
-  "copy-ocr.html",
-]);
 // Default fidelity gate (V1) for the vector fixtures.
 const T = 0.02;
 

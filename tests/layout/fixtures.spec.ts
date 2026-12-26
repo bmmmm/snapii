@@ -49,6 +49,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type { CollectOptions, CollectStats } from "../../src/content/extract/collect.ts";
 import type { DocRect, LinkArea, TextRun } from "../../src/shared/types.ts";
+import { NOT_FIXTURES } from "./shared.ts";
 
 interface Expect {
   capture: string | DocRect;
@@ -70,13 +71,6 @@ interface Expect {
 const DIR = new URL("../fixtures/", import.meta.url);
 // Pages that serve other specs (harness smoke, overlay interaction) carry no
 // extraction expectations.
-const NOT_FIXTURES = new Set([
-  "smoke.html",
-  "overlay.html",
-  "overlay-csp.html",
-  "rtl-scrolled.html",
-  "copy-ocr.html",
-]);
 // The fixture table; each needs its own expect block.
 const REQUIRED = [
   "multiline.html",

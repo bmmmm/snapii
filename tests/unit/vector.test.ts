@@ -5,7 +5,8 @@ import { test } from "node:test";
 import { unionArea } from "../../src/shared/geometry.ts";
 import { rasterTextRenderer } from "../../src/shared/svg/build.ts";
 import { type VectorRenderInput, vectorRenderer } from "../../src/shared/svg/vector.ts";
-import type { LinearGradient, RasterTile, Scene, SceneOp, TextRun } from "../../src/shared/types.ts";
+import type { LinearGradient, RasterTile, Scene, SceneOp } from "../../src/shared/types.ts";
+import { makeRun } from "./make-run.ts";
 import {
   attr,
   byId,
@@ -19,27 +20,6 @@ import {
 } from "./xml-reader.ts";
 
 // ---- fixture ----
-
-function makeRun(over: Partial<TextRun>): TextRun {
-  return {
-    text: "x",
-    x: 0,
-    y: 16,
-    top: 2,
-    width: 10,
-    height: 18,
-    fontFamily: "serif",
-    fontSize: 16,
-    fontWeight: 400,
-    fontStyle: "normal",
-    lang: null,
-    dir: "ltr",
-    href: null,
-    line: 0,
-    block: 0,
-    ...over,
-  };
-}
 
 const RUN_TITLE = makeRun({
   text: "Menu & more",

@@ -26,6 +26,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { linksRelativeTo, runsRelativeTo } from "../../src/shared/geometry.ts";
 import type { DocRect, RenderInput, TextRun } from "../../src/shared/types.ts";
+import { NOT_FIXTURES } from "./shared.ts";
 
 interface Expect {
   capture: string | DocRect;
@@ -46,13 +47,6 @@ interface Expect {
 
 const DIR = new URL("../fixtures/", import.meta.url);
 const OUT = new URL("../../test-results/roundtrip/", import.meta.url);
-const NOT_FIXTURES = new Set([
-  "smoke.html",
-  "overlay.html",
-  "overlay-csp.html",
-  "rtl-scrolled.html",
-  "copy-ocr.html",
-]);
 const X_TOL = 1;
 const V_TOL = 1;
 

@@ -107,6 +107,38 @@ function captureRect(capture: string | DocRect): DocRect {
   return { x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height };
 }
 
+/** Counts the Range.getClientRects calls made while `run` works. */
+async function countRangeReads<T>(run: () => Promise<T>): Promise<{ reads: number; result: T }> {
+  let reads = 0;
+  const orig = Range.prototype.getClientRects;
+  Range.prototype.getClientRects = function (this: Range) {
+    reads++;
+    return orig.call(this);
+  };
+  try {
+    const result = await run();
+    return { reads, result };
+  } finally {
+    Range.prototype.getClientRects = orig;
+  }
+}
+
+/** Returns the animation frames since the overlay host's display turned none, -1 while it never has. */
+function watchHide(): () => number {
+  let frames = 0;
+  let atHide = -1;
+  const tick = (): void => {
+    frames++;
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  new MutationObserver(() => {
+    const host = document.querySelector("snapii-overlay") as HTMLElement | null;
+    if (host?.style.display === "none" && atHide < 0) atHide = frames;
+  }).observe(document.documentElement, { attributes: true, subtree: true, attributeFilter: ["style"] });
+  return () => (atHide < 0 ? -1 : frames - atHide);
+}
+
 const harness = {
   collectLinkAreas,
   startOverlay,
@@ -118,7 +150,7 @@ const harness = {
   /** Vector output: the scene of a region and its renderer (vector.spec.ts). */
   buildScene,
   renderVector: vectorRenderer,
-  debug: { collectTextRunsDetailed, sliceRect, probeBaseline, captureRect },
+  debug: { collectTextRunsDetailed, sliceRect, probeBaseline, captureRect, countRangeReads, watchHide },
   textFragmentURL,
   GENERATION_TIMEOUT_MS,
   cloneVisibleRange,

@@ -4,34 +4,14 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { rasterTextRenderer, textLayerLines } from "../../src/shared/svg/build.ts";
 import { fmt } from "../../src/shared/svg/xml.ts";
-import type { LinkArea, RasterTile, RenderInput, TextRun } from "../../src/shared/types.ts";
+import type { LinkArea, RasterTile, RenderInput } from "../../src/shared/types.ts";
+import { makeRun } from "./make-run.ts";
 import { attr, byId, elements, isSeparator, named, parseXml, textOf, type XEl } from "./xml-reader.ts";
 
 // ---- fixture ----
 
 const HEBREW = "\u05e9\u05dc\u05d5\u05dd";
 const URL_WORLD = "https://example.com/world?a=1&b=2";
-
-function makeRun(over: Partial<TextRun>): TextRun {
-  return {
-    text: "x",
-    x: 0,
-    y: 16,
-    top: 2,
-    width: 10,
-    height: 18,
-    fontFamily: "serif",
-    fontSize: 16,
-    fontWeight: 400,
-    fontStyle: "normal",
-    lang: null,
-    dir: "ltr",
-    href: null,
-    line: 0,
-    block: 0,
-    ...over,
-  };
-}
 
 const RUN_HELLO = makeRun({
   text: "Hello ",

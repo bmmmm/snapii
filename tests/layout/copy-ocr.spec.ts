@@ -11,6 +11,7 @@ import type { SessionDeps, SessionHandle } from "../../src/content/session.ts";
 import { isToBackground } from "../../src/shared/messages.ts";
 import { DEFAULT_SETTINGS } from "../../src/shared/settings.ts";
 import type { RecognizeRequest, RecognizeResponse, TextRun } from "../../src/shared/types.ts";
+import { clickButton, drag, hostState, load, pickElement, toastText } from "./shared.ts";
 
 interface Ask {
   request: RecognizeRequest;
@@ -46,8 +47,7 @@ type TestWindow = Window & {
   __writingDone?: () => void;
   __session: SessionHandle;
   __toggle?: () => void;
-  __frames: number;
-  __framesAtHide: number;
+  __framesSinceHide: () => number;
 };
 
 // The picture is 400 × 100 at document (100, 140). Its two lines, picture-relative, each word 20 px high.
@@ -68,18 +68,6 @@ const ALL_TEXT =
   "Text above the picture.\n\nSummer Sale Today\nHalf price\n\nOn it.\n\nText below the picture.";
 const NOT_RECOGNIZED = "Copied text. Text in images was not recognized";
 
-/** Shadow roots forced open, as in session.spec.ts: the spec reads the toolbar and the toast. */
-async function load(page: Page): Promise<void> {
-  await page.goto("/fixtures/copy-ocr.html");
-  await page.addScriptTag({ path: "dist-test/harness.js" });
-  await page.evaluate(() => {
-    const orig = Element.prototype.attachShadow;
-    Element.prototype.attachShadow = function (init: ShadowRootInit): ShadowRoot {
-      return orig.call(this, { ...init, mode: "open" });
-    };
-  });
-}
-
 async function begin(
   page: Page,
   o: { ocr?: boolean; viewportOnly?: boolean; reply?: Reply; captured?: boolean; toggle?: boolean } = {},
@@ -93,17 +81,7 @@ async function begin(
       w.__saves = [];
       w.__reply = reply;
       w.__tellsCaptured = captured;
-      w.__frames = 0;
-      w.__framesAtHide = -1;
-      const tick = (): void => {
-        w.__frames++;
-        requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
-      new MutationObserver(() => {
-        const host = document.querySelector("snapii-overlay") as HTMLElement | null;
-        if (host?.style.display === "none" && w.__framesAtHide < 0) w.__framesAtHide = w.__frames;
-      }).observe(document.documentElement, { attributes: true, subtree: true, attributeFilter: ["style"] });
+      w.__framesSinceHide = w.__snapii.debug.watchHide();
       const hostDisplay = (): string | null => {
         const host = document.querySelector("snapii-overlay");
         return host ? getComputedStyle(host).display : null;
@@ -158,7 +136,7 @@ async function begin(
             request: JSON.parse(JSON.stringify(request)),
             display: hostDisplay(),
             rangeCount: getSelection()?.rangeCount ?? -1,
-            framesSinceHide: w.__framesAtHide < 0 ? -1 : w.__frames - w.__framesAtHide,
+            framesSinceHide: w.__framesSinceHide(),
             shields: document.querySelectorAll("snapii-shield").length,
             toast: document.querySelector("snapii-toast") !== null,
           });
@@ -234,63 +212,13 @@ const shields = (page: Page): Promise<number> =>
   page.evaluate(() => document.querySelectorAll("snapii-shield").length);
 const selectedText = (page: Page): Promise<string> => page.evaluate(() => getSelection()?.toString() ?? "");
 const everHidden = (page: Page): Promise<boolean> =>
-  page.evaluate(() => (window as unknown as TestWindow).__framesAtHide >= 0);
+  page.evaluate(() => (window as unknown as TestWindow).__framesSinceHide() >= 0);
 
-function toastText(page: Page): Promise<string | null> {
-  return page.evaluate(
-    () => document.querySelector("snapii-toast")?.shadowRoot?.querySelector(".toast")?.textContent ?? null,
-  );
-}
-
-function hostState(page: Page): Promise<{ attached: boolean; display: string | null }> {
-  return page.evaluate(() => {
-    const host = document.querySelector("snapii-overlay");
-    return { attached: !!host?.isConnected, display: host ? getComputedStyle(host).display : null };
-  });
-}
 const SHOWN = { attached: true, display: "block" };
 const GONE = { attached: false, display: null };
 
-/** Clicks a toolbar button and waits for its toast (none: does not wait). */
-async function clickButton(
-  page: Page,
-  action: "save" | "copy-text" | "copy-page-link",
-  toast?: string,
-): Promise<void> {
-  const button = await page.evaluate((action) => {
-    const b = document
-      .querySelector("snapii-overlay")
-      ?.shadowRoot?.querySelector(`[data-action="${action}"]`)
-      ?.getBoundingClientRect();
-    return b ? { x: b.x + b.width / 2, y: b.y + b.height / 2 } : null;
-  }, action);
-  if (!button) throw new Error(`no ${action} button`);
-  await page.mouse.click(button.x, button.y);
-  if (toast !== undefined) await expect.poll(() => toastText(page)).toBe(toast);
-}
-
-/** Element pick of #id (pointer on it, ArrowUp `up` times). */
-async function pick(page: Page, id: string, up = 0): Promise<void> {
-  const r = await page.evaluate((id) => {
-    const b = document.getElementById(id)?.getBoundingClientRect();
-    return b ? { x: b.x + 10, y: b.y + b.height / 2 } : null;
-  }, id);
-  if (!r) throw new Error(`no #${id}`);
-  await page.mouse.move(r.x, r.y);
-  await page.mouse.down();
-  await page.mouse.up();
-  for (let i = 0; i < up; i++) await page.keyboard.press("ArrowUp");
-}
-
 /** The whole fixture: both paragraphs, the picture and the caption on it. */
-const pickAll = (page: Page): Promise<void> => pick(page, "outro", 1);
-
-async function drag(page: Page, x0: number, y0: number, x1: number, y1: number): Promise<void> {
-  await page.mouse.move(x0, y0);
-  await page.mouse.down();
-  await page.mouse.move(x1, y1, { steps: 4 });
-  await page.mouse.up();
-}
+const pickAll = (page: Page): Promise<void> => pickElement(page, "outro", 1);
 
 /** Selects the first paragraph's text the way a reader would have before starting snapii. */
 function selectIntro(page: Page): Promise<void> {
@@ -305,7 +233,7 @@ function selectIntro(page: Page): Promise<void> {
 test("OCR off: Copy text asks the background for nothing and the overlay never leaves the screen", async ({
   page,
 }) => {
-  await load(page);
+  await load(page, "copy-ocr.html");
   await begin(page, { ocr: false });
   await pickAll(page);
   await clickButton(page, "copy-text", "Copied text");
@@ -317,9 +245,9 @@ test("OCR off: Copy text asks the background for nothing and the overlay never l
 });
 
 test("OCR on, no image in the selection: nothing is asked, nothing hidden", async ({ page }) => {
-  await load(page);
+  await load(page, "copy-ocr.html");
   await begin(page);
-  await pick(page, "outro");
+  await pickElement(page, "outro");
   await clickButton(page, "copy-text", "Copied text");
   expect(await asks(page)).toEqual([]);
   expect(await everHidden(page)).toBe(false);
@@ -329,7 +257,7 @@ test("OCR on, no image in the selection: nothing is asked, nothing hidden", asyn
 test("OCR on, an image in the selection: asked once snapii is off the screen, back with the selection while the images are read, then DOM text and recognised words", async ({
   page,
 }) => {
-  await load(page);
+  await load(page, "copy-ocr.html");
   await selectIntro(page);
   await begin(page);
   await pickAll(page);
@@ -377,7 +305,7 @@ test("OCR on, an image in the selection: asked once snapii is off the screen, ba
 test("a recognised word the selection's edge cuts is copied whole, one beside or below it is not", async ({
   page,
 }) => {
-  await load(page);
+  await load(page, "copy-ocr.html");
   await begin(page);
   // In the picture's first line: from the middle of "Summer" (120–200) to the middle of "Sale" (220–270).
   await drag(page, 150, 150, 240, 185);
@@ -391,7 +319,7 @@ test("a recognised word the selection's edge cuts is copied whole, one beside or
 test("a picture too large to be read whole is read in a band: to its sides, and above and below as far as a word of the selection can reach", async ({
   page,
 }) => {
-  await load(page);
+  await load(page, "copy-ocr.html");
   await begin(page);
   await page.evaluate(() => scrollTo(0, 800));
   // #tall (80, 400, 600 × 2600): 40 px of it, at document y 1000.
@@ -405,7 +333,7 @@ test("a picture too large to be read whole is read in a band: to its sides, and 
 test("a paragraph beside the picture stays whole: the picture's words do not go between its lines", async ({
   page,
 }) => {
-  await load(page);
+  await load(page, "copy-ocr.html");
   await begin(page);
   // The picture and #beside right of it, whose first line stands higher than the picture's first word and whose second does not.
   await drag(page, 90, 130, 1040, 250);
@@ -417,7 +345,7 @@ test("a paragraph beside the picture stays whole: the picture's words do not go 
 });
 
 test("a selection on the picture that reaches no word: no text", async ({ page }) => {
-  await load(page);
+  await load(page, "copy-ocr.html");
   await begin(page);
   // Between "Sale" and "Today" (400–460).
   await drag(page, 290, 150, 390, 185);
@@ -430,7 +358,7 @@ test("a selection on the picture that reaches no word: no text", async ({ page }
 test("a strip of the picture too low for any word to count: nothing is asked, nothing hidden", async ({
   page,
 }) => {
-  await load(page);
+  await load(page, "copy-ocr.html");
   await begin(page);
   // The picture's last 2 px (it ends at y 240) and the paragraph below it.
   await drag(page, 120, 238, 400, 320);
@@ -441,7 +369,7 @@ test("a strip of the picture too low for any word to count: nothing is asked, no
 });
 
 test("12 px of the picture, enough for half a word: it is asked for", async ({ page }) => {
-  await load(page);
+  await load(page, "copy-ocr.html");
   await begin(page);
   // Below the caption (it ends at y 224): the picture's last 12 px and the paragraph below it.
   await drag(page, 120, 228, 400, 320);
@@ -462,7 +390,7 @@ for (const [name, reply, captured] of FAILURES) {
   test(`${name}: the DOM text is copied, the toast says the images were not read, the overlay is back`, async ({
     page,
   }) => {
-    await load(page);
+    await load(page, "copy-ocr.html");
     await selectIntro(page);
     await begin(page, { reply, captured });
     await pickAll(page);
@@ -478,7 +406,7 @@ for (const [name, reply, captured] of FAILURES) {
 test("the images could not be read and the selection has no DOM text: nothing is copied, and the toast says so", async ({
   page,
 }) => {
-  await load(page);
+  await load(page, "copy-ocr.html");
   await begin(page, { reply: { ok: false, error: "timeout" } });
   await drag(page, 150, 150, 240, 185);
   await clickButton(page, "copy-text", "Nothing copied. Text in images was not recognized");
@@ -489,7 +417,7 @@ test("the images could not be read and the selection has no DOM text: nothing is
 test("OCR switched off since the session started: the DOM text is copied without a word about images", async ({
   page,
 }) => {
-  await load(page);
+  await load(page, "copy-ocr.html");
   await begin(page, { reply: { ok: false, error: "disabled" }, captured: false });
   await pickAll(page);
   await clickButton(page, "copy-text", "Copied text");
@@ -506,7 +434,7 @@ for (const [name, select, data] of CHANGES) {
   test(`the page ${name} while the images are read: both flavours hold the text as it was at the click`, async ({
     page,
   }) => {
-    await load(page);
+    await load(page, "copy-ocr.html");
     await begin(page);
     await select(page);
     await hold(page, ["reading"]);
@@ -529,7 +457,7 @@ for (const action of ["copy-text", "save"] as const) {
   test(`${action}: a throw while snapii leaves the screen leaves no shield, and the overlay is back`, async ({
     page,
   }) => {
-    await load(page);
+    await load(page, "copy-ocr.html");
     await begin(page);
     await pickAll(page);
     // The harness runs in the page: its getSelection is the session's. It throws once the shield is up.
@@ -555,7 +483,7 @@ for (const action of ["copy-text", "save"] as const) {
 }
 
 test("cancel while the clipboard is written: the toast goes as well", async ({ page }) => {
-  await load(page);
+  await load(page, "copy-ocr.html");
   await begin(page);
   await pickAll(page);
   await hold(page, ["reading", "writing"]);
@@ -572,7 +500,7 @@ test("cancel while the clipboard is written: the toast goes as well", async ({ p
 });
 
 test("cancel while the images are read: the clipboard is not written, the toast goes", async ({ page }) => {
-  await load(page);
+  await load(page, "copy-ocr.html");
   await begin(page);
   await pickAll(page);
   await hold(page, ["reading"]);
@@ -588,7 +516,7 @@ test("cancel while the images are read: the clipboard is not written, the toast 
 });
 
 test("Escape while the images are read ends the session: the clipboard is not written", async ({ page }) => {
-  await load(page);
+  await load(page, "copy-ocr.html");
   await begin(page);
   await pickAll(page);
   await hold(page, ["reading"]);
@@ -604,7 +532,7 @@ test("Escape while the images are read ends the session: the clipboard is not wr
 test("cancel while the images are captured: no shield stays, the reader's selection comes back, nothing is written", async ({
   page,
 }) => {
-  await load(page);
+  await load(page, "copy-ocr.html");
   await selectIntro(page);
   await begin(page);
   await pickAll(page);
@@ -625,7 +553,7 @@ test("cancel while the images are captured: no shield stays, the reader's select
 });
 
 test("cancel in the frames before the capture: the background is not asked", async ({ page }) => {
-  await load(page);
+  await load(page, "copy-ocr.html");
   await selectIntro(page);
   await begin(page);
   await pickAll(page);
@@ -650,7 +578,7 @@ test("cancel in the frames before the capture: the background is not asked", asy
 test("a second start while the images are captured ends the session; a new one waits for the pixels", async ({
   page,
 }) => {
-  await load(page);
+  await load(page, "copy-ocr.html");
   await begin(page, { toggle: true });
   await pickAll(page);
   await hold(page, ["capture", "reading"]);
@@ -677,7 +605,7 @@ test("a second start while the images are captured ends the session; a new one w
 test("a later copy wins: the text whose images were still being read is not written over it", async ({
   page,
 }) => {
-  await load(page);
+  await load(page, "copy-ocr.html");
   await begin(page);
   await pickAll(page);
   await hold(page, ["reading"]);
@@ -692,7 +620,7 @@ test("a later copy wins: the text whose images were still being read is not writ
 test("Save while the images are read: the copy completes and leaves the save's hidden overlay and shield alone", async ({
   page,
 }) => {
-  await load(page);
+  await load(page, "copy-ocr.html");
   await begin(page);
   await pickAll(page);
   await hold(page, ["reading"]);
@@ -710,7 +638,7 @@ test("Save while the images are read: the copy completes and leaves the save's h
 test("viewport-only: of a picture the viewport cuts, the part in it is asked for; the DOM text beyond is copied whole", async ({
   page,
 }) => {
-  await load(page);
+  await load(page, "copy-ocr.html");
   await begin(page, { viewportOnly: true });
   // The viewport starts 40 px into the picture: its first line is cut away, the intro is far above.
   await page.evaluate(() => scrollTo(0, 180));
@@ -727,7 +655,7 @@ test("viewport-only: of a picture the viewport cuts, the part in it is asked for
 test("without viewport-only the same selection has the whole picture read (Firefox captures beyond the viewport)", async ({
   page,
 }) => {
-  await load(page);
+  await load(page, "copy-ocr.html");
   await begin(page);
   await page.evaluate(() => scrollTo(0, 180));
   await pickAll(page);
@@ -740,7 +668,7 @@ test("without viewport-only the same selection has the whole picture read (Firef
 test("viewport-only: a picture scrolled out of the viewport is not asked for, the DOM text is copied", async ({
   page,
 }) => {
-  await load(page);
+  await load(page, "copy-ocr.html");
   await begin(page, { viewportOnly: true });
   await page.evaluate(() => scrollTo(0, 260));
   await pickAll(page);
