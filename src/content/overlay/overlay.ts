@@ -18,7 +18,7 @@ export interface Selection {
   element?: Element;
 }
 
-export type ToolbarAction = "save" | "copy-text" | "copy-link" | "copy-page-link";
+export type ToolbarAction = Exclude<ToolbarButton, "cancel">;
 
 export interface OverlayHandle {
   readonly host: HTMLElement;

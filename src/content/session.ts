@@ -32,7 +32,7 @@ import { collectTextRunsDetailed, type RunSource } from "./extract/collect.ts";
 import { areasRelativeTo, collectImageAreas } from "./extract/image-areas.ts";
 import { collectLinkAreas } from "./extract/images.ts";
 import { buildScene } from "./extract/scene.ts";
-import { anchorSources, textFragmentURL } from "./fragment.ts";
+import { anchorSources, selectionRange, textFragmentURL } from "./fragment.ts";
 import { type OverlayHandle, type Selection, startOverlay, type ToolbarAction } from "./overlay/overlay.ts";
 import { viewportSize, visibleViewport } from "./overlay/pick.ts";
 import { createHtml, styleHost } from "./overlay/styles.ts";
@@ -231,40 +231,6 @@ function hoverShield(): HTMLElement {
   return el;
 }
 
-/** Is boundary point (a, aOffset) before (b, bOffset) in document order? */
-function isBefore(a: Node, aOffset: number, b: Node, bOffset: number): boolean {
-  const at = document.createRange();
-  at.setStart(a, aOffset);
-  return at.comparePoint(b, bOffset) > 0;
-}
-
-/**
- * The DOM range a selection stands for: the picked element's contents, or
- * for a drag the first run's start to the last run's end. Runs come in
- * flat-tree order (slotted text sits at its slot, not at its DOM place), so
- * first and last are taken in document order. Only text in the top
- * document's own tree counts: a range cannot reach into a frame's document,
- * and comparing or spanning across a shadow boundary throws or collapses.
- */
-function selectionRange(selection: Selection, sources: readonly RunSource[]): Range | null {
-  const range = document.createRange();
-  if (selection.mode === "element" && selection.element) {
-    range.selectNodeContents(selection.element);
-    return range;
-  }
-  let first: RunSource | undefined;
-  let last: RunSource | undefined;
-  for (const s of sources) {
-    if (s.node.getRootNode() !== document) continue;
-    if (!first || isBefore(s.node, s.start, first.node, first.start)) first = s;
-    if (!last || isBefore(last.node, last.end, s.node, s.end)) last = s;
-  }
-  if (!first || !last) return null;
-  range.setStart(first.node, first.start);
-  range.setEnd(last.node, last.end);
-  return range;
-}
-
 function pageMeta(
   selection: Selection,
   deps: SessionDeps,
@@ -315,7 +281,7 @@ export function startSession(deps: SessionDeps): SessionHandle {
   const cancel = (): void => {
     cancelled = true;
     // "Copying…" would go on announcing a copy that no longer happens.
-    if (reading > 0) for (const t of document.querySelectorAll("snapii-toast")) t.remove();
+    if (reading > 0) removeToasts();
     close();
   };
 
@@ -328,11 +294,15 @@ export function startSession(deps: SessionDeps): SessionHandle {
     if (!cancelled) toast(message, ms);
   };
 
+  const removeToasts = (): void => {
+    for (const t of document.querySelectorAll("snapii-toast")) t.remove();
+  };
+
   /** The selection's text runs plus the characters each came from; `wholeWords` as the collector has it. */
   function collect(selection: Selection, wholeWords = false): ReturnType<typeof collectTextRunsDetailed> {
     // A toast still on screen (e.g. from a copy button) is page DOM: it would
     // end up in the text and, on save, in the raster.
-    for (const t of document.querySelectorAll("snapii-toast")) t.remove();
+    removeToasts();
     return collectTextRunsDetailed(document, selection.rect, {
       skip: overlay.host,
       occlusionCheck: deps.settings.occlusionCheck,
@@ -589,6 +559,15 @@ export function startSession(deps: SessionDeps): SessionHandle {
     notify(images.failed ? COPIED_WITHOUT_IMAGES_TOAST : COPIED_TEXT_TOAST);
   }
 
+  /** `href` as plain text and, as html, a link named like the page. */
+  async function writeLink(href: string): Promise<void> {
+    const title = document.title.trim() || href;
+    await deps.writeClipboard({
+      plain: href,
+      html: `<a href="${escapeAttr(href)}">${escapeText(title)}</a>`,
+    });
+  }
+
   /** The selection's text-fragment URL, else the page URL; as html a link named like the page. */
   async function copyLink(selection: Selection): Promise<void> {
     // Element mode needs no runs: its range is the element's contents.
@@ -597,23 +576,14 @@ export function startSession(deps: SessionDeps): SessionHandle {
     if (!open) return;
     const page = cleanPageUrl(location.href, deps.settings.removeTrackers);
     const fragment = fragmentFor(selection, sources, page);
-    const href = fragment.url ?? page;
-    const title = document.title.trim() || href;
-    await deps.writeClipboard({
-      plain: href,
-      html: `<a href="${escapeAttr(href)}">${escapeText(title)}</a>`,
-    });
+    await writeLink(fragment.url ?? page);
     notify(LINK_TOAST[fragment.status]);
   }
 
   /** The page's address, without tracking parameters when the setting says so; it reads nothing of the selection. */
   async function copyPageLink(): Promise<void> {
     const href = cleanPageUrl(location.href, deps.settings.removeTrackers);
-    const title = document.title.trim() || href;
-    await deps.writeClipboard({
-      plain: href,
-      html: `<a href="${escapeAttr(href)}">${escapeText(title)}</a>`,
-    });
+    await writeLink(href);
     notify(href === location.href ? COPIED_PAGE_LINK_TOAST : COPIED_CLEAN_LINK_TOAST);
   }
 

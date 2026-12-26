@@ -2,14 +2,13 @@
 // `drive timing`: bundles the extension's own extraction and text-fragment
 // code (src/, via esbuild) into a script for Marionette's content sandbox,
 // an X-ray sandbox over the page like the content script's, and times
-// textFragmentURL for the overlay's current selection. The range is rebuilt
-// the way session.ts builds it: the picked element's contents, or for a drag
-// the first to the last collected text run that scrolls with the page.
+// textFragmentURL for the overlay's current selection, over the range
+// session.ts would build for it (selectionRange over anchorSources).
 import { build } from "esbuild";
 
 const ENTRY = `
 import { collectTextRunsDetailed } from "./src/content/extract/collect.ts";
-import { anchorSources, textFragmentURL } from "./src/content/fragment.ts";
+import { anchorSources, selectionRange, textFragmentURL } from "./src/content/fragment.ts";
 import { composedParent, docRectOf } from "./src/content/overlay/pick.ts";
 
 const near = (a, b) =>
@@ -29,45 +28,15 @@ function pickedElement(sel) {
   return null;
 }
 
-function isBefore(a, aOffset, b, bOffset) {
-  const at = document.createRange();
-  at.setStart(a, aOffset);
-  return at.comparePoint(b, bOffset) > 0;
-}
-
-/** session.ts fragmentFor: selectionRange, drag branch, over anchorSources. */
-function runsRange(all) {
-  const sources = anchorSources(all);
-  let first;
-  let last;
-  for (const s of sources) {
-    if (s.node.getRootNode() !== document) continue;
-    if (!first || isBefore(s.node, s.start, first.node, first.start)) first = s;
-    if (!last || isBefore(last.node, last.end, s.node, s.end)) last = s;
-  }
-  if (!first || !last) return null;
-  const range = document.createRange();
-  range.setStart(first.node, first.start);
-  range.setEnd(last.node, last.end);
-  return range;
-}
-
 export async function run(sel, mode, runs) {
   const host = document.querySelector("snapii-overlay") ?? undefined;
   const t0 = performance.now();
   const { runs: textRuns, sources, stats } = await collectTextRunsDetailed(document, sel, { skip: host });
   const collectMs = performance.now() - t0;
-  let element = null;
-  let range = null;
-  if (mode === "element") {
-    const el = pickedElement(sel);
-    if (el) {
-      element = el.localName + (el.id ? "#" + el.id : "");
-      range = document.createRange();
-      range.selectNodeContents(el);
-    }
-  }
-  if (!range) range = runsRange(sources);
+  const el = mode === "element" ? pickedElement(sel) : null;
+  const element = el ? el.localName + (el.id ? "#" + el.id : "") : null;
+  const selection = el ? { mode: "element", rect: sel, element: el } : { mode: "drag", rect: sel };
+  const range = selectionRange(selection, anchorSources(sources));
   if (!range) return { mode, element, collectMs, textRuns: textRuns.length, status: "INVALID_SELECTION (no range)" };
   const ms = [];
   let result = null;

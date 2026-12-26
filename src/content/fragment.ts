@@ -10,6 +10,8 @@ import {
 } from "text-fragments-polyfill/dist/fragment-generation-utils.js";
 import { serializeTextDirective, type TextFragment, withTextDirective } from "../shared/textdirective.ts";
 import type { FragmentStatus } from "../shared/types.ts";
+import type { RunSource } from "./extract/collect.ts";
+import type { Selection } from "./overlay/overlay.ts";
 
 // Generation walks the DOM synchronously inside the toolbar click; past this
 // budget a plain URL is the better answer than a frozen page. 500 ms timed out
@@ -224,6 +226,40 @@ export function anchorSources<T extends { node: Text }>(sources: readonly T[]): 
   };
   const flowing = sources.filter((s) => !isPinned(s.node.parentElement));
   return flowing.length > 0 ? flowing : sources;
+}
+
+/** Is boundary point (a, aOffset) before (b, bOffset) in document order? */
+function isBefore(a: Node, aOffset: number, b: Node, bOffset: number): boolean {
+  const at = document.createRange();
+  at.setStart(a, aOffset);
+  return at.comparePoint(b, bOffset) > 0;
+}
+
+/**
+ * The DOM range a selection stands for: the picked element's contents, or
+ * for a drag the first run's start to the last run's end. Runs come in
+ * flat-tree order (slotted text sits at its slot, not at its DOM place), so
+ * first and last are taken in document order. Only text in the top
+ * document's own tree counts: a range cannot reach into a frame's document,
+ * and comparing or spanning across a shadow boundary throws or collapses.
+ */
+export function selectionRange(selection: Selection, sources: readonly RunSource[]): Range | null {
+  const range = document.createRange();
+  if (selection.mode === "element" && selection.element) {
+    range.selectNodeContents(selection.element);
+    return range;
+  }
+  let first: RunSource | undefined;
+  let last: RunSource | undefined;
+  for (const s of sources) {
+    if (s.node.getRootNode() !== document) continue;
+    if (!first || isBefore(s.node, s.start, first.node, first.start)) first = s;
+    if (!last || isBefore(last.node, last.end, s.node, s.end)) last = s;
+  }
+  if (!first || !last) return null;
+  range.setStart(first.node, first.start);
+  range.setEnd(last.node, last.end);
+  return range;
 }
 
 const isShownText = (t: Text): boolean =>
