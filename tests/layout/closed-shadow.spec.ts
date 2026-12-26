@@ -29,7 +29,7 @@ test("text in a closed shadow tree and text slotted into it are collected in fla
     host.innerHTML = '<span slot="s">slotted</span>Default slotted text.';
 
     const cap = (document.getElementById("cap") as HTMLElement).getBoundingClientRect();
-    const { runs } = await window.__snapii.collectTextRuns(
+    const { runs } = await window.__snapii.debug.collectTextRunsDetailed(
       document,
       { x: cap.x + scrollX, y: cap.y + scrollY, width: cap.width, height: cap.height },
       {},

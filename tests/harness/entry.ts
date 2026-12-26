@@ -11,11 +11,7 @@ import {
 } from "text-fragments-polyfill/text-fragment-utils";
 import { writeClipboard } from "../../src/content/clipboard.ts";
 import { cloneVisibleRange } from "../../src/content/extract/clone.ts";
-import {
-  collectTextRuns,
-  collectTextRunsDetailed,
-  type RunSource,
-} from "../../src/content/extract/collect.ts";
+import { collectTextRunsDetailed, type RunSource } from "../../src/content/extract/collect.ts";
 import { collectLinkAreas } from "../../src/content/extract/images.ts";
 import { buildScene } from "../../src/content/extract/scene.ts";
 import { GENERATION_TIMEOUT_MS, textFragmentURL } from "../../src/content/fragment.ts";
@@ -112,7 +108,6 @@ function captureRect(capture: string | DocRect): DocRect {
 }
 
 const harness = {
-  collectTextRuns,
   collectLinkAreas,
   startOverlay,
   showToast,

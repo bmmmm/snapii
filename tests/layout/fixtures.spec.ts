@@ -44,8 +44,7 @@
 //      wrapper; in SVG <text>, the glyph origin of its first character
 //      (measured after every document's fonts are ready)
 //   A6 links and areas   A7 line directions
-//   plus stats, maxMs, and collectTextRuns() returning the same runs as the
-//   detailed variant the checks use.
+//   plus stats and maxMs.
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type { CollectOptions, CollectStats } from "../../src/content/extract/collect.ts";
@@ -180,7 +179,6 @@ for (const file of fixtures) {
         const t0 = performance.now();
         const detailed = await h.debug.collectTextRunsDetailed(document, capture, opts);
         const ms = performance.now() - t0;
-        const pub = await h.collectTextRuns(document, capture, opts);
         const areas = h.collectLinkAreas(document, capture, { skip: skipEl });
         // A4/A5 re-measure the settled layout, whatever the extractor saw.
         const docs = new Set([document, ...detailed.sources.map((s) => s.node.ownerDocument)]);
@@ -193,7 +191,6 @@ for (const file of fixtures) {
           ms,
           runs: detailed.runs,
           stats: detailed.stats,
-          publicRuns: pub.runs,
           areas,
           slices,
           clips: detailed.sources.map((s) => s.clip),
@@ -205,7 +202,7 @@ for (const file of fixtures) {
     const abs = (href: string | null) => (href === null ? null : new URL(href, res.url).href);
     const label = (i: number) => `run ${i} ${JSON.stringify(res.runs[i]?.text)}`;
     test.info().annotations.push({ type: "collect-ms", description: res.ms.toFixed(1) });
-    if (exp.maxMs !== undefined) console.log(`${file}: collectTextRuns took ${res.ms.toFixed(1)} ms`);
+    if (exp.maxMs !== undefined) console.log(`${file}: collectTextRunsDetailed took ${res.ms.toFixed(1)} ms`);
 
     // A1 / A7
     const lines = linesOf(res.runs);
@@ -286,6 +283,5 @@ for (const file of fixtures) {
     }
     if (exp.maxMs !== undefined)
       expect.soft(res.ms, `collect time (ms) < ${exp.maxMs}`).toBeLessThan(exp.maxMs);
-    expect.soft(res.publicRuns, "collectTextRuns = detailed runs").toEqual(res.runs);
   });
 }

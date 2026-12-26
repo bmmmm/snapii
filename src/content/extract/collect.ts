@@ -318,16 +318,7 @@ function firstAtClip(
   return { at: lo, rtl };
 }
 
-export async function collectTextRuns(
-  root: Document | Element,
-  captureRect: DocRect,
-  opts: CollectOptions = {},
-): Promise<{ runs: TextRun[]; stats: CollectStats }> {
-  const { runs, stats } = await collectTextRunsDetailed(root, captureRect, opts);
-  return { runs, stats };
-}
-
-/** collectTextRuns plus, per run, the characters it came from (debug side channel). */
+/** The text runs of `captureRect` and, per run, the characters it came from. */
 export async function collectTextRunsDetailed(
   root: Document | Element,
   captureRect: DocRect,
