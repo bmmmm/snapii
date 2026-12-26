@@ -67,7 +67,7 @@ export async function timingScript(root) {
     bundle: true,
     format: "iife",
     globalName: "__snapiiTiming",
-    target: "firefox140",
+    target: "firefox157",
     write: false,
     logLevel: "silent",
   });

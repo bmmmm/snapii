@@ -22,7 +22,7 @@ const common = {
 };
 
 // tesseract.js's index.js pulls in regenerator-runtime for browsers without
-// async functions; Firefox 140 has them, and the polyfill's Function()
+// async functions; Firefox 157 has them, and the polyfill's Function()
 // fallback is a DANGEROUS_EVAL warning in web-ext lint. It is replaced by an
 // empty module (only in our bundle; the shipped worker.min.js stays as released).
 const noRegenerator = {
@@ -50,7 +50,7 @@ function buildInfo() {
 }
 
 const TARGETS = {
-  firefox: { outdir: "dist", esbuild: "firefox140", background: "src/background/main.ts" },
+  firefox: { outdir: "dist", esbuild: "firefox157", background: "src/background/main.ts" },
   chromium: {
     outdir: "dist-chromium",
     esbuild: `chrome${MINIMUM_CHROME_VERSION}`,
