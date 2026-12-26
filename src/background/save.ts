@@ -4,7 +4,6 @@
 // parameters (main.ts wires the real ones) so unit tests can check the order.
 import { makeFilename } from "../shared/filename.ts";
 import { OCR_DISABLED } from "../shared/ocr.ts";
-import { type StrategyTab, strategyFor } from "../shared/strategy.ts";
 import type { VectorRenderInput } from "../shared/svg/vector.ts";
 import type {
   CaptureModel,
@@ -63,18 +62,37 @@ function captureError(e: unknown): SaveError {
   return "capture-failed";
 }
 
+/** The parts of `tabs.Tab` that say whether it can be captured. */
+export interface SenderTab {
+  id?: number | undefined;
+  windowId?: number | undefined;
+  /** Whether the tab is the selected tab of its window. */
+  active: boolean;
+}
+
+/**
+ * activeTab reaches the selected tab of a window only: captureVisibleTab
+ * would capture another tab or reject with "Missing activeTab permission"
+ * (S10).
+ */
+export function selectedTab(tab: SenderTab | undefined): { id: number; windowId: number } | null {
+  if (!tab?.active || tab.id === undefined || tab.windowId === undefined) return null;
+  return { id: tab.id, windowId: tab.windowId };
+}
+
+export const NOT_SELECTED = {
+  ok: false,
+  error: "capture-failed",
+  detail: "only the selected tab of a window can be captured",
+} as const;
+
 export async function save(
   model: CaptureModel,
-  tab: (StrategyTab & { id?: number | undefined }) | undefined,
+  sender: SenderTab | undefined,
   deps: SaveDeps,
 ): Promise<SaveResponse> {
-  if (tab?.id === undefined || tab.windowId === undefined || strategyFor(tab) === null) {
-    return {
-      ok: false,
-      error: "capture-failed",
-      detail: "only the selected tab of a window can be captured",
-    };
-  }
+  const tab = selectedTab(sender);
+  if (!tab) return NOT_SELECTED;
   const settings = await deps.loadSettings();
   // The model says which output it was built for: the content script read the
   // settings when the session started, and they may have changed since.

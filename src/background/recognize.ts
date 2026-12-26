@@ -2,10 +2,9 @@
 // Copy text with the OCR setting on: the words in the selection's images.
 // The capture and the OCR pass are a save's (save.ts), without a file: the
 // words go back to the content script, which copies them with the DOM text.
-import { type StrategyTab, strategyFor } from "../shared/strategy.ts";
 import type { RecognizeRequest, RecognizeResponse } from "../shared/types.ts";
 import type { CaptureResult } from "./capture.ts";
-import type { SaveDeps } from "./save.ts";
+import { NOT_SELECTED, type SaveDeps, type SenderTab, selectedTab } from "./save.ts";
 
 export type RecognizeDeps = Pick<SaveDeps, "loadSettings" | "captureRegion" | "tellTab" | "recognize">;
 
@@ -14,16 +13,11 @@ const errorText = (e: unknown): string => (e instanceof Error ? e.message : Stri
 /** Never throws: what went wrong is the reply, and the content script copies the DOM text without the images'. */
 export async function recognize(
   request: RecognizeRequest,
-  tab: (StrategyTab & { id?: number | undefined }) | undefined,
+  sender: SenderTab | undefined,
   deps: RecognizeDeps,
 ): Promise<RecognizeResponse> {
-  if (tab?.id === undefined || tab.windowId === undefined || strategyFor(tab) === null) {
-    return {
-      ok: false,
-      error: "capture-failed",
-      detail: "only the selected tab of a window can be captured",
-    };
-  }
+  const tab = selectedTab(sender);
+  if (!tab) return NOT_SELECTED;
   // The content script asks with the setting as it was when the session
   // started; switched off since, no pixel of the page is taken.
   const settings = await deps.loadSettings();

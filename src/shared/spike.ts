@@ -3,8 +3,7 @@
 // 2026-10-01 with a throw-away add-on that captured a calibration page at
 // several scales and sizes and compared the pixels. Change a value only with
 // a new measurement of that kind; docs/development.md lists the decisions
-// (D1–D4) built on these facts. Imported by the pure strategyFor() and
-// planTiles().
+// (D1–D4) built on these facts. Imported by the pure planTiles().
 
 export const SPIKE = {
   measuredOn: "Firefox 157.0, headless, macOS, 2026-10-01",
