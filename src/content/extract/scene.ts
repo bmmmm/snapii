@@ -19,7 +19,7 @@
 // is made region-relative at the end.
 
 import { parseColor } from "../../shared/color.ts";
-import { intersect, minus, union } from "../../shared/geometry.ts";
+import { grow, intersect, minus, translate, union } from "../../shared/geometry.ts";
 import type { BuildTarget } from "../../shared/manifest.ts";
 import { fitRadii } from "../../shared/svg/vector.ts";
 import { TARGET } from "../../shared/target.ts";
@@ -332,6 +332,10 @@ const ownShapeClip = (cs: CSSStyleDeclaration): boolean =>
 
 type Size = { width: number; height: number };
 type Quad = [number, number, number, number];
+/** The widths of the sides that paint. */
+const shownWidths = (all: ReturnType<typeof sides>): Quad => all.map((s) => (shown(s) ? s.width : 0)) as Quad;
+const paddings = (cs: CSSStyleDeclaration): Quad =>
+  [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].map(px) as Quad;
 // A computed object-position of two plain lengths or percentages.
 const POSITION = /^(-?\d*\.?\d+)(px|%) (-?\d*\.?\d+)(px|%)$/;
 
@@ -625,7 +629,7 @@ class Builder {
     // can lie anywhere on the canvas (a fixed overlay), so those two are always read.
     const m = inkMargin(cs);
     const r = this.#rect(b);
-    const reach = { x: r.x - m, y: r.y - m, width: r.width + 2 * m, height: r.height + 2 * m };
+    const reach = grow(r, m);
     if (name !== "html" && name !== "body" && !intersect(reach, this.region)) return null;
     if (!b.propagated && cs.backgroundImage !== "none") {
       if (cs.backgroundImage.includes("url(")) return "background-image";
@@ -726,10 +730,8 @@ class Builder {
     // A canvas of no width or height: nothing to draw.
     if (natural.width === 0 || natural.height === 0) return null;
     const border = this.#rect(b);
-    const [bt, br, bb, bl] = this.#sides(b).map((s) => (shown(s) ? s.width : 0)) as Quad;
-    const [pt, pr, pb, pl] = [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].map(
-      px,
-    ) as Quad;
+    const [bt, br, bb, bl] = shownWidths(this.#sides(b));
+    const [pt, pr, pb, pl] = paddings(cs);
     const content = inset(border, bt + pt, br + pr, bb + pb, bl + pl);
     const dest = objectBox(cs, content, natural);
     if (!dest) return reason;
@@ -806,9 +808,8 @@ class Builder {
       // cut at all): the SVG's clip draws that edge, and an edge cut twice
       // shows a rim (dark in JPEG, where the cut-out turns black).
       const e = 2 / dpr;
-      const grown = { x: clip.x - e, y: clip.y - e, width: clip.width + 2 * e, height: clip.height + 2 * e };
       ctx.globalCompositeOperation = "destination-in";
-      rounded(grown, clip.radii);
+      rounded(grow(clip, e), clip.radii);
       ctx.fill();
     }
     const jpeg = opaque && this.opts.encoding?.format === "jpeg";
@@ -853,8 +854,8 @@ class Builder {
       /text/.test(cs.backgroundClip)
     )
       return null;
-    const border = this.#sides(b).map((s) => (shown(s) ? s.width : 0)) as Quad;
-    const padding = [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].map(px) as Quad;
+    const border = shownWidths(this.#sides(b));
+    const padding = paddings(cs);
     const origin = this.#backgroundArea(cs, frag, border, padding, cs.backgroundOrigin);
     const area = this.#backgroundArea(cs, frag, border, padding);
     // Beyond its origin box CSS repeats the gradient and SVG pads it: alike
@@ -894,7 +895,7 @@ class Builder {
       return shown(s) && shown(next) && s.color !== next.color;
     });
     if (meet) {
-      const [t, r, bt, l] = all.map((s) => (shown(s) ? s.width : 0)) as Quad;
+      const [t, r, bt, l] = shownWidths(all);
       const frag = this.#fragments(b)[0] as DocRect;
       if (frag.width - l - r <= 0 || frag.height - t - bt <= 0) return false;
     }
@@ -1121,12 +1122,7 @@ class Builder {
   /** What a patch of b must cover of b itself: its box, grown by what shadows, filters and its outline paint beyond it. */
   #extent(b: Box): DocRect[] {
     const m = inkMargin(b.cs);
-    return this.#fragments(b).map((r) => ({
-      x: r.x - m,
-      y: r.y - m,
-      width: r.width + 2 * m,
-      height: r.height + 2 * m,
-    }));
+    return this.#fragments(b).map((r) => grow(r, m));
   }
 
   /**
@@ -1267,12 +1263,7 @@ class Builder {
     // A shadow or an outline reaches beyond the box: a box outside the region can paint one into it.
     const shadows = this.#shadows.get(b);
     const ink = shadows ? inkMargin(cs) : outlineMargin(cs);
-    const inked = (f: DocRect): DocRect => ({
-      x: f.x - ink,
-      y: f.y - ink,
-      width: f.width + 2 * ink,
-      height: f.height + 2 * ink,
-    });
+    const inked = (f: DocRect): DocRect => grow(f, ink);
     const frameRoot = el === el.ownerDocument.documentElement && b.ctx.frame;
     // Every fragment lies in the box: out of reach with it, the box paints
     // nothing, and its clip and line boxes need not be read.
@@ -1289,12 +1280,7 @@ class Builder {
       const all = this.#radii(b, frag);
       const radii = all && fitRadii(frag.width, frag.height, all);
       for (const s of [...shadows].reverse()) {
-        const box = {
-          x: frag.x + s.x - s.spread,
-          y: frag.y + s.y - s.spread,
-          width: frag.width + 2 * s.spread,
-          height: frag.height + 2 * s.spread,
-        };
+        const box = grow(translate(frag, s.x, s.y), s.spread);
         // A negative spread larger than the box leaves no shadow.
         if (box.width <= 0 || box.height <= 0) continue;
         const r = radii?.map(([x, y]) => [spreadRadius(x, s.spread), spreadRadius(y, s.spread)]) as
@@ -1321,7 +1307,7 @@ class Builder {
     const single = frags.length === 1;
     const rtl = cs.direction === "rtl";
     const borders = this.#sides(b);
-    const [bt, br, bb, bl] = borders.map((s) => (shown(s) ? s.width : 0)) as [number, number, number, number];
+    const [bt, br, bb, bl] = shownWidths(borders);
     const bg = b.propagated ? null : parseColor(cs.backgroundColor);
     const gradient = this.#gradients.get(b);
     for (const [i, frag] of frags.entries()) {

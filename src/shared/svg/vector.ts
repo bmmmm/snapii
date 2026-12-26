@@ -9,7 +9,7 @@
 // lie over every box because a patch is a screenshot of its area: whatever
 // the boxes there would paint is already in its pixels.
 
-import { unionArea } from "../geometry.ts";
+import { grow, unionArea } from "../geometry.ts";
 import { SPIKE_VECTOR } from "../spike.ts";
 import type {
   DocRect,
@@ -178,13 +178,7 @@ class Defs {
 
   /** A Gaussian blur of a CSS blur radius over `box`, its region as far as the blur reaches. */
   blur(box: DocRect, blur: number): string {
-    const reach = blurReach(blur);
-    const r = {
-      x: box.x - reach,
-      y: box.y - reach,
-      width: box.width + 2 * reach,
-      height: box.height + 2 * reach,
-    };
+    const r = grow(box, blurReach(blur));
     return this.#id(["blur", r.x, r.y, r.width, r.height, blur], () => {
       const id = `f${this.#filters++}`;
       const region = `x="${fmt(r.x)}" y="${fmt(r.y)}" width="${fmt(r.width)}" height="${fmt(r.height)}"`;
@@ -271,12 +265,7 @@ function rectLines(op: Extract<SceneOp, { op: "rect" }>, defs: Defs): string[] {
 function shadowLines(op: Extract<SceneOp, { op: "shadow" }>, defs: Defs): string[] {
   const blur = Number.isFinite(op.blur) ? Math.max(0, op.blur) : 0;
   const reach = blurReach(blur);
-  const outer = {
-    x: op.x - reach,
-    y: op.y - reach,
-    width: op.width + 2 * reach,
-    height: op.height + 2 * reach,
-  };
+  const outer = grow(op, reach);
   const attrs = [paintAttrs(op.paint, "fill")];
   if (blur > 0) attrs.push(`filter="url(#${defs.blur(op, blur)})"`);
   attrs.push(`clip-path="url(#${defs.cutOut(outer, op.cut)})"`);

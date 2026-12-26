@@ -123,6 +123,11 @@ export function documentArea(
   };
 }
 
+/** `r` pushed out by `by` on every side. */
+export function grow(r: DocRect, by: number): DocRect {
+  return { x: r.x - by, y: r.y - by, width: r.width + 2 * by, height: r.height + 2 * by };
+}
+
 export function translate(r: DocRect, dx: number, dy: number): DocRect {
   return { x: r.x + dx, y: r.y + dy, width: r.width, height: r.height };
 }
