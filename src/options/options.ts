@@ -6,6 +6,7 @@
 
 import { isValidSetting, loadSettings } from "../background/settings.ts";
 import { showAbout } from "../shared/about.ts";
+import { errorText } from "../shared/error.ts";
 import { checkFolder, describeFolderProblem, insideDownloads } from "../shared/folder.ts";
 import { localizePage, msg } from "../shared/i18n.ts";
 import {
@@ -194,8 +195,6 @@ let shortcutBusy = false;
 function sayShortcut(text: string): void {
   shortcutStatus.textContent = text;
 }
-
-const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 async function readShortcut(): Promise<void> {
   const commands = await browser.commands.getAll();

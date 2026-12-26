@@ -19,7 +19,7 @@
 // is made region-relative at the end.
 
 import { parseColor } from "../../shared/color.ts";
-import { grow, intersect, minus, translate, union } from "../../shared/geometry.ts";
+import { EPS, grow, intersect, minus, translate, union } from "../../shared/geometry.ts";
 import type { BuildTarget } from "../../shared/manifest.ts";
 import { fitRadii } from "../../shared/svg/vector.ts";
 import { TARGET } from "../../shared/target.ts";
@@ -109,8 +109,6 @@ const MAX_PICTURE_TRIES = 4 * MAX_PICTURE_PIXELS;
 
 /** The walk ran out of budget: the region becomes one patch. */
 class OverBudget extends Error {}
-// Client rects come in 1/60 px steps; this much counts as the same edge.
-const EPS = 0.5;
 const WHITE: Paint = { r: 255, g: 255, b: 255, a: 1 };
 const CLEAR: Paint = { r: 0, g: 0, b: 0, a: 0 };
 const SIDES = ["top", "right", "bottom", "left"] as const;

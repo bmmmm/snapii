@@ -2,6 +2,7 @@
 // One save, from the content script's model to the downloaded file: capture,
 // hand the page back, OCR, render, download. The browser calls are
 // parameters (main.ts wires the real ones) so unit tests can check the order.
+import { errorText } from "../shared/error.ts";
 import { makeFilename } from "../shared/filename.ts";
 import { OCR_DISABLED } from "../shared/ocr.ts";
 import type { VectorRenderInput } from "../shared/svg/vector.ts";
@@ -53,8 +54,6 @@ export interface SaveDeps {
   saveSvg(svg: string, filename: string, saveAs: boolean): Promise<unknown>;
   extensionVersion: string;
 }
-
-const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 function captureError(e: unknown): SaveError {
   if (e instanceof TooLargeError) return "too-large";

@@ -4,6 +4,7 @@
 // All tiles are taken at the page's current scroll position, without
 // scrolling in between, so position:fixed content shows once (S8).
 
+import { errorText } from "../shared/error.ts";
 import { SPIKE } from "../shared/spike.ts";
 import { captureScale, type PlannedTile, planPatches, planTiles } from "../shared/tiles.ts";
 import type { DocRect, RasterTile, Settings } from "../shared/types.ts";
@@ -116,7 +117,7 @@ function planned(plan: () => PlannedTile[]): PlannedTile[] {
   try {
     return plan();
   } catch (e) {
-    throw new TooLargeError(e instanceof Error ? e.message : String(e));
+    throw new TooLargeError(errorText(e));
   }
 }
 

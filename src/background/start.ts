@@ -3,12 +3,11 @@
 // at all, then the injection of the content script and its `start` message.
 // Needs activeTab for the tab (the toolbar popup or the shortcut grants it).
 
+import { errorText } from "../shared/error.ts";
 import { msg } from "../shared/i18n.ts";
 import { TARGET } from "../shared/target.ts";
 import type { StartResult, ToContent } from "../shared/types.ts";
 import { loadSettings } from "./settings.ts";
-
-const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 const NO_ACCESS = TARGET === "firefox" ? msg("noAccessFirefox") : msg("noAccessChromium");
 

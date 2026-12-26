@@ -3,6 +3,7 @@
 // text/html. The content script writes directly where it can; on non-secure
 // http pages navigator.clipboard is undefined there, so the background page
 // (a secure context) writes instead (S12).
+import { errorText } from "../shared/error.ts";
 import type { ToBackground } from "../shared/types.ts";
 
 export interface ClipboardData {
@@ -16,8 +17,6 @@ export interface ClipboardDeps {
   makeItem: (data: ClipboardData) => ClipboardItem;
   sendMessage: (message: ToBackground) => Promise<unknown>;
 }
-
-const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 const defaultDeps = (): ClipboardDeps => ({
   // undefined (not a throw) where the page is not a secure context.

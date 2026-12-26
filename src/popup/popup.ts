@@ -8,6 +8,7 @@
 import { isValidSetting, loadSettings } from "../background/settings.ts";
 import { cannotRun } from "../background/start.ts";
 import { showAbout } from "../shared/about.ts";
+import { errorText } from "../shared/error.ts";
 import { checkFolder, describeFolderProblem } from "../shared/folder.ts";
 import { localizePage, msg } from "../shared/i18n.ts";
 import { ariaShortcut, CAPTURE_COMMAND, formatShortcut } from "../shared/shortcut.ts";
@@ -30,8 +31,6 @@ const toggles = byId<HTMLFieldSetElement>("toggles");
 const options = byId<HTMLButtonElement>("options");
 const folder = byId<HTMLInputElement>("folder");
 const folderError = byId<HTMLElement>("folder-error");
-
-const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 /** Enter starts a capture right away, as with a menu; on a refused page the settings link is first. */
 function focusFirst(): void {

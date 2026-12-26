@@ -2,14 +2,13 @@
 // Firefox's event page: the shared background (background.ts) on the Firefox
 // platform. Listeners are registered at top level so they wake the page.
 
+import { errorText } from "../shared/error.ts";
 import { startBackground } from "./background.ts";
 import { capturePatches, captureRegion } from "./capture.ts";
 import { copyToClipboard } from "./clipboard.ts";
 import { onDownloadChanged, saveSvg } from "./download.ts";
 import { moveLegacyShortcut } from "./legacy-shortcut.ts";
 import { recognizeAreas } from "./ocr.ts";
-
-const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 browser.downloads.onChanged.addListener(onDownloadChanged);
 
