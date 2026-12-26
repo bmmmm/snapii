@@ -19,15 +19,12 @@ pnpm drive help                  # one persistent headless Firefox, one command 
 
 `pnpm test:glue` and `pnpm drive` start a release Firefox (157+,
 `SNAPII_FIREFOX` overrides the macOS default path); `pnpm test:glue:chromium`
-starts Playwright's pinned Chromium (`SNAPII_CHROMIUM` names another binary;
-branded Chrome no longer loads unpacked extensions from the command line).
-The Firefox launcher sets `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1` (required since
-Firefox 159) and keeps `--remote-allow-system-access` for older releases.
+starts Playwright's pinned Chromium.
 **Both browsers must run outside a sandbox** — inside one the glue suites and
-`pnpm drive` fail like real bugs (ports, sockets, process launch). Glue ports:
-Firefox 8460–8469 and 2960–2969, Chromium 8470–8479 and 2970–2979; a second
-checkout running at the same time sets `SNAPII_GLUE_PORT_OFFSET=20` (10 would
-land the Firefox suite on the first checkout's Chromium ports).
+`pnpm drive` fail like real bugs (ports, sockets, process launch). A second
+checkout running at the same time sets `SNAPII_GLUE_PORT_OFFSET=20`. Port
+ranges, launcher flags and the other variables:
+[docs/development.md](docs/development.md).
 
 ## Module map
 
@@ -93,12 +90,11 @@ Read first: `src/shared/types.ts` (every data contract), then
 - **The shortcut is not a setting.** It lives in Firefox's commands store
   (`browser.commands.update`), not in `storage.sync`; `maxTotalPixels` and
   `maxTilePixels` are internal and never written by the options page.
-- **A key an older build left on `_execute_action`** stays bound across
-  updates and `reload-addon` (Firefox stores keys set with
-  `commands.update`) and would open the popup;
-  `src/background/legacy-shortcut.ts` moves it to `start-capture` once per
-  profile. To try the move again, remove `legacyShortcutMoved` from
-  `storage.local` or start a fresh profile (`pnpm drive start --force`).
+- **A key an older build left on `_execute_action`** is moved to
+  `start-capture` once per profile (`src/background/legacy-shortcut.ts`; why:
+  [docs/development.md](docs/development.md#driving-firefox-interactively)). To
+  try the move again, remove `legacyShortcutMoved` from `storage.local` or
+  start a fresh profile (`pnpm drive start --force`).
 - **The save folder is a path inside Firefox's download folder**, nothing
   else: `downloads.download` refuses absolute paths, `..` and more, and
   rewrites `%`. `src/shared/folder.ts` holds the rules; a glue test pins them
