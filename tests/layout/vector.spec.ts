@@ -5,17 +5,17 @@
 // vectorRenderer, open the SVG in the same browser and check what a reader
 // of the file gets:
 //   V0 the save message (model with scene) passes the background's validator
-//   V1 (G2) diffRatio(page, SVG) <= vector.tolerance (default T) for every
+//   V1 diffRatio(page, SVG) <= vector.tolerance (default T) for every
 //      fixture with a vector block (each vector-* fixture has one); the
 //      others report theirs
-//   V2 (G4) patch area / region <= vector.maxPatchArea and the scene's
+//   V2 patch area / region <= vector.maxPatchArea and the scene's
 //      unsupported counts are vector.unsupported, exactly
-//   V3 (G3) one text layer with one <text> per run; select-all copies the
+//   V3 one text layer with one <text> per run; select-all copies the
 //      expected lines (R1); the text-layer hrefs are the expected links and
 //      a linked run's centre hit-tests to its <a> (R2, link areas lie under
 //      the text); vector.hidden runs are transparent, vector.visible ones
 //      painted
-//   V4 (G5) well-formed; no <script>, <foreignObject> or on* attribute;
+//   V4 well-formed; no <script>, <foreignObject> or on* attribute;
 //      url() only for generated clip, gradient and filter ids; images only as base64 png, jpeg,
 //      webp or gif data URLs
 //   V5 every picture the scene drew from an <img> or <canvas> has at most the
@@ -81,7 +81,7 @@ const NOT_FIXTURES = new Set([
   "rtl-scrolled.html",
   "copy-ocr.html",
 ]);
-// Default fidelity gate for the vector fixtures (plan G2, calibrated at Gate B).
+// Default fidelity gate (V1) for the vector fixtures.
 const T = 0.02;
 
 function readExpect(file: string, engine?: string): Expect {

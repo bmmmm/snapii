@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The content-script session with stubbed sendSave and writeClipboard: what
 // the background or the clipboard would receive, and in which state the page
-// is at that moment. The two exclusion checks of M2 live here: the overlay is
+// is at that moment. The two exclusion checks live here: the overlay is
 // out of the rendering when the capture is requested, and its toolbar text is
-// never extracted. M3: the text-fragment URL in the saved model, Copy text
+// never extracted. Also the text-fragment URL in the saved model, Copy text
 // and Copy link.
 import { expect, type Page, test } from "@playwright/test";
 import type { ClipboardData } from "../../src/content/clipboard.ts";

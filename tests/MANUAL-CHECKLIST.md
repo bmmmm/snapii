@@ -44,7 +44,7 @@ the same time; 10 would collide with the Chromium suite's 8470–8479 and
 | 9 | Copy link → new tab highlights the passage | auto (tests/glue/copy.test.mjs: item 9) + human 9h |
 | 10 | `about:addons` and AMO → the popup says why (button disabled), the shortcut puts a badge; no console error | auto for `about:addons` and `view-source:` with the shortcut (tests/glue/overlay.test.mjs: item 10 ×2), `about:addons` and an SVG document with the popup (tests/glue/popup.test.mjs: popup on …) + human 10h (AMO, PDF viewer) |
 | 11 | Strict-CSP page → overlay styled | auto with a local page served with `Content-Security-Policy: style-src 'none'; script-src 'none'` as an HTTP header (tests/glue/overlay.test.mjs: item 11) + human 11h (github.com) |
-| 12 | Metadata visible in the source | auto (tests/glue/save.test.mjs: item 12, item 12 / M3 pass) |
+| 12 | Metadata visible in the source | auto (tests/glue/save.test.mjs: item 12 ×2) |
 | 13 | Overlay never in the raster | auto (tests/glue/save.test.mjs: item 13) |
 | 14 | Revoke host permission in `about:addons` → hint | obsolete (D1) |
 | 15 | Informative: open the SVG in Chrome and Inkscape | human 15h |

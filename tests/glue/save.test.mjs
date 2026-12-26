@@ -2,7 +2,7 @@
 // Manual checklist items 3, 4, 12 and 13 (tests/MANUAL-CHECKLIST.md): a real
 // save through the shortcut -> overlay -> background capture -> download,
 // then the file itself is checked, and for item 3 opened in Firefox. Item 12
-// also carries the M3 pass: dc:source is the text-fragment URL.
+// also checks that dc:source is the text-fragment URL.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { pathToFileURL } from "node:url";
@@ -152,13 +152,13 @@ test("item 13: neither the overlay nor a hover state is in the raster (flat colo
   assert.equal(off, 0);
 });
 
-test("item 12 / M3 pass: on a normal article, dc:source is the paragraph's text-fragment URL, status SUCCESS", async () => {
+test("item 12: on a normal article, dc:source is the paragraph's text-fragment URL, status SUCCESS", async () => {
   await g.open("/glue/fixtures/article.html");
   const lead = await g.rect("#lead");
   const file = await saveElementAt(lead.x + 10, lead.y + lead.height / 2);
   const { dc, capture } = file.svg;
   const url = `${g.base}/glue/fixtures/article.html`;
-  console.log(`item 12 M3: dc:source ${dc.source}`);
+  console.log(`item 12: dc:source ${dc.source}`);
   assert.deepEqual(capture.selection, { mode: "element", ...lead });
   assert.ok(dc.source.startsWith(`${url}#:~:text=`), dc.source);
   // The passage's opening words, lower-cased by the generator.

@@ -452,7 +452,8 @@ export class Driver {
   /** Page zoom of the selected tab. */
   async setZoom(zoom) {
     await this.background(async (zoom) => {
-      const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+      // Not the last focused window: see command().
+      const [tab] = await chrome.tabs.query({ active: true });
       await chrome.tabs.setZoom(tab.id, zoom);
     }, zoom);
     await this.frames();

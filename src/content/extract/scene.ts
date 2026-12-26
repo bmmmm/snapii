@@ -13,8 +13,8 @@
 // to the enclosing stacking context. What this approximates (table layers, a
 // rounded clip that is not the binding one) is measured, not claimed.
 //
-// An element that cannot be drawn (plan §4.8) becomes a patch over its box
-// and those of its descendants (R-patch); its text runs stay, invisible,
+// An element that cannot be drawn becomes a patch over its box
+// and those of its descendants; its text runs stay, invisible,
 // because the pixels show them. Document coordinates throughout, the scene
 // is made region-relative at the end.
 

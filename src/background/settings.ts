@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Settings = defaults overlaid with the user's stored values. storage.sync is
-// written by the options page (M4) and can hold anything an older or newer
+// written by the options page and can hold anything an older or newer
 // version wrote, so each value is checked and dropped if it does not fit.
 
 import { checkFolder } from "../shared/folder.ts";

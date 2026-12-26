@@ -90,7 +90,7 @@ function alive(pid) {
   }
 }
 
-/** Whether something listens on 127.0.0.1:port (a bind attempt, not a connect). */
+/** Whether 127.0.0.1:port is free, nothing listening on it (a bind attempt, not a connect). */
 function portFree(port) {
   return new Promise((res) => {
     const srv = net.createServer();

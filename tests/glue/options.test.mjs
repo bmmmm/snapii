@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// M4 options page: the form is driven with real clicks and keys in the
+// Options page: the form is driven with real clicks and keys in the
 // extension's own page (moz-extension://<uuid>/options.html), then a fixture
 // region is saved through the toolbar/overlay path. The saved file is the
 // evidence that storage.sync reached the background, not the form's own state.

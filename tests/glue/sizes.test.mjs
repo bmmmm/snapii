@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// M4 size measurement (README "File size"): a full-viewport selection of two
+// Size measurement (README "File size"): a full-viewport selection of two
 // generated pages (text only; a photo-like hero image above the text), each
 // saved once as PNG (the default) and once as JPEG (quality 0.92, the default,
 // switched on by clicking the options page like options.test.mjs does).
