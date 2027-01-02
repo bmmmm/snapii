@@ -46,11 +46,7 @@ export interface ShortcutKeyEvent {
 }
 
 export type ShortcutProblem =
-  | "invalid-modifier"
-  | "modifier-required"
-  | "duplicate-modifier"
-  | "too-many-modifiers"
-  | "invalid-key";
+  "invalid-modifier" | "modifier-required" | "duplicate-modifier" | "too-many-modifiers" | "invalid-key";
 
 export type ShortcutCheck = { ok: true } | { ok: false; reason: ShortcutProblem };
 

@@ -43,12 +43,7 @@ export interface LinkArea {
 }
 
 export type FragmentStatus =
-  | "SUCCESS"
-  | "INVALID_SELECTION"
-  | "AMBIGUOUS"
-  | "TIMEOUT"
-  | "EXECUTION_FAILED"
-  | "DISABLED";
+  "SUCCESS" | "INVALID_SELECTION" | "AMBIGUOUS" | "TIMEOUT" | "EXECUTION_FAILED" | "DISABLED";
 
 export interface PageMeta {
   url: string;
